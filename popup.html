@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8"><link rel="stylesheet" href="style.css"><script src="theme.js"></script><body class="mini">
 <b>BENGALURU / JOB DESK</b><h2 id="role">Find your next opening</h2>
 <p id="company"></p><small id="hint">Open a supported match from the dashboard to use assisted applications.</small>
-<p id="msg" role="status"></p><div id="actions" hidden>
+<button class="go" hidden id="importJobs">Import jobs from this page</button><p id="msg" role="status"></p><div id="actions" hidden>
 <label><input type="checkbox" id="ok"> I checked this employer, Bengaluru location, role, eligibility, résumé and form. I approve one submission to this employer.</label>
 <button id="send" class="go" disabled>Approve &amp; auto-apply</button><button id="fill">Fill only</button></div>
 <form id="portal" hidden>
@@ -9,4 +9,4 @@
 <label>Job title<input name="title" required></label>
 <label>Location in listing<input name="loc" placeholder="Bengaluru only" required></label>
 <button>Save current job</button><button id="done" class="go">I received confirmation</button></form>
-<button id="desk">Open job desk</button><script src="core.js"></script><script src="apply.js"></script><script src="attach.js"></script><script src="popup.js"></script></body>
+<button id="desk">Open job desk</button><script src="core.js"></script><script src="apply.js"></script><script src="attach.js"></script><script src="portal.js"></script><script src="popup.js"></script></body>

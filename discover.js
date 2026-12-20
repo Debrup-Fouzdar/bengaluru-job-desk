@@ -1,6 +1,9 @@
 const prefForm = $('prefs'),
   prefField = (k) => prefForm.elements.namedItem(k)
+let manualTerms = ''
 function prefsLoad(p = {}) {
+  ++analysisId
+  manualTerms = p.roles || ''
   for (const x of prefForm.elements) {
     if (!x.name) continue
     if (x.type === 'checkbox') x.checked = !!p[x.name]
@@ -12,8 +15,16 @@ let analysis = [],
   analysisId = 0
 function showTags(tags) {
   analysis = tags
+  const resume = prefField('mode').value === 'resume'
+  const field = prefField('roles')
+  $('rolesLabel').textContent = resume ? 'Roles & skills from your résumé' : 'Roles, separated by commas'
+  field.readOnly = resume
+  field.placeholder = resume
+    ? 'Upload a text PDF to suggest roles and skills'
+    : 'Frontend, Java, QA · blank for all'
+  if (resume) field.value = resumeTerms(tags).join(', ')
   $('skills').textContent = tags.length
-    ? 'Detected ' + tags.join(', ') + ' · Suggested roles include ' + suggested(tags).join(', ')
+    ? 'Detected ' + tags.join(', ') + ' · Switch to My roles to enter your own list.'
     : 'Choose résumé matching to analyse your saved PDF on this device.'
 }
 async function analyse() {
@@ -53,7 +64,15 @@ async function analyse() {
 }
 $('readPdf').onclick = analyse
 prefField('mode').onchange = () => {
-  if (prefField('mode').value === 'resume') analyse()
+  if (prefField('mode').value === 'resume') {
+    manualTerms = prefField('roles').value
+    showTags([])
+    analyse()
+  } else {
+    ++analysisId
+    prefField('roles').value = manualTerms
+    showTags(analysis)
+  }
 }
 prefForm.onsubmit = async (e) => {
   e.preventDefault()
@@ -61,6 +80,7 @@ prefForm.onsubmit = async (e) => {
   if (p.max && +p.min > +p.max) return alert('Minimum salary exceeds maximum.')
   if (p.mode === 'resume' && !analysis.length)
     return alert('Read a text PDF first or switch to your own roles.')
+  if (p.mode === 'resume') p.roles = manualTerms
   p.tags = analysis
   await db.set({ prefs: p })
   selected.clear()
@@ -103,6 +123,7 @@ function portalAddress(name, p) {
   return portals[name]
 }
 function portalColumns() {
+  const displayed = []
   $('stats').replaceChildren()
   for (const name of ['LinkedIn', 'Naukri', 'Wellfound']) {
     const col = el('section', '', $('stats')),
@@ -113,34 +134,48 @@ function portalColumns() {
     const top = el('div', '', col)
     top.className = 'portalTop'
     link(top, name + ' ↗', portalAddress(name, p))
-    el('b', today.length + ' / 10', top)
+    el('b', today.length + ' / 10 applied', top)
     const saved = all.filter((j) => j.status === 'Saved' && !blocked(j, logs))
     const applied = all
       .filter(applicationDate)
       .sort((a, b) => applicationDate(b).localeCompare(applicationDate(a)))
-    const alerts = (data.alerts || []).filter(
-      (j) =>
-        j.source === name &&
-        j.date === day() &&
-        !$('age').value &&
-        !blocked(j, logs) &&
-        !all.some((l) => matchJob(l, j)) &&
-        reasonsFor(j, p) &&
-        (!$('work').value || isHybrid(j)),
-    )
+    const pool = [
+      ...(data['cards:' + name] || []),
+      ...(data.alerts || []).filter((j) => j.source === name),
+    ]
+    const eligible = portalPicks(pool, logs, p, $('age').value, $('work').value)
+    const alerts = eligible.slice(0, 10)
+    displayed.push(...alerts)
+    el(
+      'small',
+      alerts.length +
+        ' / 10 matches' +
+        (eligible.length > 10 ? ' · ' + (eligible.length - 10) + ' more in reserve' : ''),
+      col,
+    ).className = 'portalCount'
+    if (alerts.length < 10) {
+      el(
+        'small',
+        pool.length
+          ? 'Only ' + eligible.length + ' qualify. Import more results or check filters.'
+          : 'Import results from a search page to get started.',
+        col,
+      )
+    }
     const meter = el('progress', '', col)
     meter.max = 10
     meter.value = today.length
     meter.setAttribute('aria-label', name + ' daily goal')
-    el(
-      'small',
-      alerts.length + ' from alerts · ' + saved.length + ' saved · ' + applied.length + ' applied',
-      col,
-    )
+    el('small', saved.length + ' saved · ' + applied.length + ' applied', col)
     const entries = el('div', '', col)
     entries.className = 'portalRows'
+    const history = el('details', '', col)
+    el('summary', 'Tracked jobs (' + (saved.length + applied.length) + ')', history)
+    const past = el('div', '', history)
+    past.className = 'portalRows'
+    history.hidden = !saved.length && !applied.length
     for (const j of [...alerts, ...saved, ...applied]) {
-      const line = el('div', '', entries)
+      const line = el('div', '', j.status ? past : entries)
       line.className = 'portalJob'
       if (j.url) link(line, j.title, j.url)
       else el('strong', j.title, line)
@@ -151,7 +186,17 @@ function portalColumns() {
           ' · ' +
           (applicationDate(j)
             ? '✓ ' + j.status + ' ' + applicationDate(j)
-            : j.status || 'Email lead · verify on portal'),
+            : j.status ||
+              (j.imported
+                ? j.loc +
+                  ' · ' +
+                  (j.posted
+                    ? (j.approximate ? 'Around ' : 'Posted ') +
+                      new Date(j.posted).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })
+                    : 'Undated') +
+                  ' · ' +
+                  formatPay(j)
+                : 'Email lead · verify on portal')),
         line,
       )
       if (!j.status) button(line, 'Save', () => record(j, 'Saved'))
@@ -160,9 +205,9 @@ function portalColumns() {
           if (confirm('Confirm submission to ' + j.company + '?')) record(j, 'Confirmed')
         })
     }
-    if (!entries.children.length)
-      el('p', 'Search above, save listings or import matching Gmail alerts.', entries)
+    link(col, 'Find more on ' + name + ' ↗', portalAddress(name, p)).className = 'more'
   }
+  return displayed
 }
 async function clearPdf(profile) {
   ++analysisId

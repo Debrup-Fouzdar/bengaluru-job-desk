@@ -10,13 +10,21 @@ Choose roles or let a local PDF reader suggest them. Filter Bengaluru jobs and i
 
 ![Dark dashboard with three portal columns, daily progress and matching employer listings. All figures are illustrative.](docs/dashboard.png)
 
+## Fill the four sections
+
+1. **LinkedIn, Naukri and Wellfound** each show up to 10 matching jobs. Open a portal from its column and load a page of Bengaluru results. Click the pinned Job Desk icon → **Import jobs from this page**. Repeat on another page for more matches. Use this only where permitted.
+2. **Other sites · Autofill** shows 10 matching employer forms at a time. Click **Find openings**, then **Show 10 more** if available. These jobs come from public employer feeds.
+3. Save a listing or mark it applied to bring the next match into view. The count of available jobs is separate from today's application goal.
+
+The portal importer reads rendered cards only when you click it. It skips cards it cannot identify. A portal may change its layout. You can always track an individual listing or use optional email alerts. [Import troubleshooting](docs/SETUP.md#portal-results)
+
 ## What happens when you apply?
 
 Imagine finding a frontend internship on LinkedIn and the same role on an employer board. Once you record the application, Job Desk hides matching recommendations using the posting ID or a normalized company and title. If a submission has no receipt, it stays in **Check receipt** so the next scan won't put it back in your queue.
 
 | Channel | What Job Desk does | What you do |
 | --- | --- | --- |
-| Greenhouse and Lever | Scans 25 configured public boards. Fills supported forms and can submit a selected batch. | Review eligibility, approve the batch and answer missing questions. |
+| Greenhouse and Lever | Scans 57 configured public boards. Fills supported forms and can submit a selected batch. | Review eligibility, approve the batch and answer missing questions. |
 | LinkedIn, Naukri and Wellfound | Separates saved jobs, matched email alerts and application progress by portal. | Save in the popup before applying on a portal. The same tab can detect a new success message. Gmail checks and manual confirmation are fallbacks. |
 | Gmail | Prepares an editable email with the role, company and profile. Can send the current PDF after confirmation. | Verify recipient, message and attachment. |
 | Excel | Exports the application history and can update a dedicated workbook while the dashboard stays open. | Choose a file and resume sync after reopening. |
@@ -33,7 +41,7 @@ Employer feeds refresh every 15 minutes while Chrome runs. Matches expire after 
 
 1. Download **Code → Download ZIP** and extract it. No build step or API key is needed for search.
 2. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select the directory containing `manifest.json`.
-3. Open **Preferences**. Enter comma-separated roles or upload a text PDF under **My résumé** and select **My résumé** matching. Choose jobs, internships or both. Set your annual range in ₹ lakh, save and click **Find openings**.
+3. Open **Preferences**. Enter comma-separated roles or upload a text PDF under **My résumé** and select **My résumé** matching. The comma-separated field fills with suggested roles and detected skills. Switch to **My roles** to recover your manual entries. Choose jobs, internships or both. Set your annual range in ₹ lakh, save and click **Find openings**.
 4. Start in **Manual** mode. To submit supported forms, save your details and PDF, choose **Auto · selected forms**, select listings and choose **Review & apply**. Keep the dashboard open. Answer on the employer page when prompted. Consent, CAPTCHA and complex forms require personal review.
 
 **Upgrading or connecting Gmail?** Follow the [setup guide](docs/SETUP.md) first. Your profile and résumé are stored unencrypted in this Chrome profile. Optional Gmail checks request mailbox-wide read access. Leave them disabled if you prefer manual tracking.

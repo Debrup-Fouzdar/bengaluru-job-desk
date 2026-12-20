@@ -634,3 +634,14 @@ article small {
     max-width: 100%;
   }
 }
+#openMore {margin:12px auto;display:block}
+[hidden] {display:none!important}
+#stats .portalRows {max-height:430px}
+#stats .portalJob small {display:block;margin:4px 0 8px}
+#stats .portalJob button {margin-right:6px}
+#stats .portalCount {color:var(--platform);font-weight:700;display:block;margin:10px 0 4px}
+#stats details {margin:10px 0 0;padding:10px}
+#stats summary {font-size:14px}
+#stats .more {display:inline-block;margin:10px 0 0;font-size:13px}
+#prefs textarea {min-height:68px;resize:vertical;line-height:1.5;width:100%;display:block}
+#prefs textarea:read-only {color:var(--accent);border-color:var(--accent)}

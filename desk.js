@@ -20,6 +20,11 @@ const defaults = {
   availability: '',
 }
 let shownJobs = []
+let limit = 10
+$('openMore').onclick = () => {
+  limit += 10
+  draw()
+}
 let mode = 'open',
   data = {},
   logs = []
@@ -186,7 +191,7 @@ async function render() {
   draw()
 }
 function draw() {
-  portalColumns()
+  const portalMatches = portalColumns()
   $('mailSync').textContent = data.portalSync ? 'Check Gmail now' : 'Enable Gmail checks'
   $('mailOff').hidden = !data.portalSync
   $('mailState').textContent =
@@ -204,6 +209,7 @@ function draw() {
   for (const j of freshScan(data) ? [...(data.jobs || [])].sort(newest) : []) {
     const why = reasonsFor(j, p)
     if (
+      !supported(j) ||
       !allowed(j) ||
       !withinAge(j, $('age').value) ||
       !why ||
@@ -228,8 +234,22 @@ function draw() {
         .toLowerCase()
         .includes($('q').value.trim().toLowerCase()),
     )
-  dashboardMetrics(matches)
-  shownJobs = rows
+  dashboardMetrics([...portalMatches, ...matches])
+  const visible = mode === 'open' ? rows.slice(0, limit) : rows
+  $('openMore').hidden = mode !== 'open' || visible.length === rows.length
+  $('matchStatus').textContent =
+    mode === 'open'
+      ? visible.length +
+        ' of ' +
+        rows.length +
+        ' matching forms' +
+        (rows.length < 10
+          ? !freshScan(data)
+            ? ' · Refresh to check employer feeds.'
+            : ' · Fewer than 10 qualify. Check your filters or try again after the next scan.'
+          : '')
+      : ''
+  shownJobs = visible
   summary()
   $('open').textContent = 'Matches · ' + matches.length
   $('list').replaceChildren()
@@ -241,7 +261,7 @@ function draw() {
         : 'No jobs here yet.',
       $('list'),
     )
-  for (const j of rows) {
+  for (const j of visible) {
     const a = el('article', '', $('list')),
       d = el('div', '', a),
       tools = el('div', '', a)
@@ -313,7 +333,10 @@ for (const m of ['open', 'saved', 'past'])
     mode = m
     draw()
   }
-$('q').oninput = draw
+$('q').oninput = () => {
+  limit = 10
+  draw()
+}
 $('scan').onclick = async () => {
   const b = $('scan')
   b.disabled = true
@@ -351,11 +374,15 @@ chrome.storage.onChanged.addListener((c, area) => {
 })
 window.addEventListener('DOMContentLoaded', start)
 $('age').onchange = () => {
+  limit = 10
   selected.clear()
   mode = 'open'
   draw()
 }
-$('work').onchange = draw
+$('work').onchange = () => {
+  limit = 10
+  draw()
+}
 async function launch(j) {
   if (!data.profile || !data.pdf) {
     $('setup').open = true

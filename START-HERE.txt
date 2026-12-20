@@ -1,2 +1,1 @@
-Open docs/SETUP.md for installation, Gmail, Excel, maintenance and privacy instructions.
-Updating an existing version? Export a backup, keep your configured 1.2 Gmail manifest and replace remaining files in the same installed folder and reload at chrome://extensions. Do not uninstall first.
+Open docs/SETUP.md for installation and updates. To keep Gmail connected, preserve your configured 1.2 or 2.0 manifest, change the version to 2.1.0 and replace the other files in the same folder. Reload in chrome://extensions. Do not uninstall.

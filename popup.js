@@ -40,6 +40,51 @@ async function init() {
     const id = key(tab.url),
       db = chrome.storage.local,
       log = 'log:' + id
+    const importButton = $('importJobs')
+    importButton.hidden = false
+    importButton.onclick = async () => {
+      importButton.disabled = true
+      try {
+        const [{ result: cards }] = await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          func: readCards,
+          args: [portal],
+        })
+        const cache = 'cards:' + portal,
+          state = await db.get(null)
+        const history = jobHistory(state)
+        const old = (state[cache] || []).filter(
+          (j) => Date.now() - j.imported < 86400000 && !blocked(j, history),
+        )
+        const merged = new Map(old.map((j) => [j.id, j]))
+        let added = 0
+        const importedAt = Date.now()
+        for (const card of cards) {
+          const j = parseCard(card, portal, importedAt)
+          if (!j || blocked(j, history)) {
+            merged.delete(key(card.url))
+            continue
+          }
+          if (!merged.has(j.id)) added++
+          merged.set(j.id, j)
+        }
+        const list = [...merged.values()].sort((a, b) => b.imported - a.imported).slice(0, 120)
+        await db.set({ [cache]: list })
+        const count = portalPicks(list, history, state.prefs, 0, false).length
+        $('msg').textContent = cards.length
+          ? added +
+            ' new · ' +
+            count +
+            ' matches before date and hybrid filters. ' +
+            (count < 10 ? 'Load more results and import again.' : 'Open Job Desk to review.')
+          : 'No readable Bengaluru cards. Open a search results page, scroll through jobs and try again. You can also track one job manually.'
+      } catch {
+        $('msg').textContent =
+          'Could not read this page. Refresh the search results and reopen Job Desk.'
+      } finally {
+        importButton.disabled = false
+      }
+    }
     const existing = (await db.get(log))[log]
     $('role').textContent = portal + ' · Manual application'
     $('hint').textContent =
@@ -49,7 +94,8 @@ async function init() {
       (portal === 'Naukri' && /\/job-listings-/i.test(url.pathname)) ||
       (portal === 'Wellfound' && /\/jobs\/[0-9]/.test(url.pathname))
     )) {
-      $('msg').textContent = 'Open an individual job listing first.'
+      $('msg').textContent =
+        'Import the results loaded on this page or open a single listing to track it.'
       return
     }
     if (existing && existing.status !== 'Saved') {

@@ -13,6 +13,24 @@ const sources = {
     twilio: 'Twilio',
     grafanalabs: 'Grafana Labs',
     atlassian: 'Atlassian',
+    singlestore: 'SingleStore',
+    scopely: 'Scopely',
+    capco: 'Capco',
+    instead: 'Instead',
+    point72: 'Point72',
+    valtech: 'Valtech',
+    graphcore: 'Graphcore',
+    conviva: 'Conviva',
+    conga: 'Conga',
+    bluevineindia: 'Bluevine India',
+    sonicwall: 'SonicWall',
+    skillzinc: 'Skillz',
+    fictiv: 'Fictiv',
+    sigmoid: 'Sigmoid',
+    aidashinc: 'AiDash',
+    gitlab: 'GitLab',
+    atomicwork: 'Atomicwork',
+    coefficient: 'Coefficient',
   },
   lever: {
     hevodata: 'Hevo Data',
@@ -27,6 +45,20 @@ const sources = {
     porter: 'Porter',
     zeta: 'Zeta',
     dunzo: 'Dunzo',
+    acceldata: 'Acceldata',
+    epifi: 'Fi',
+    drivetrain: 'Drivetrain',
+    zimperium: 'Zimperium',
+    barraiser: 'BarRaiser',
+    extremenetworks: 'Extreme Networks',
+    endpointclinical: 'Endpoint Clinical',
+    neuron7: 'Neuron 7',
+    dozee: 'Dozee',
+    Zadara: 'Zadara',
+    omnidian: 'Omnidian',
+    vendavo: 'Vendavo',
+    gushwork: 'Gushwork',
+    paytmpayments: 'Paytm Payments Services',
   },
 }
 const hosts = ['jobs.lever.co', 'job-boards.greenhouse.io', 'boards.greenhouse.io']
@@ -68,7 +100,7 @@ function parseJob(raw, company, site) {
   )
     return
   if (
-    !/\b(intern(ship)?s?|trainee|graduate|fresher|junior|jr|associate|apprentice|entry.level|sde ?1|engineer (i|1)|developer (i|1))\b/i.test(
+    !/\b(intern(ship)?s?|trainee|graduate|fresher|junior|jr|associate|apprentice|entry.level|sde[ -]?(?:1|i)|new grad|engineer (i|1)|developer (i|1))\b/i.test(
       title + ' ' + (raw.categories?.commitment || ''),
     )
   )
@@ -195,6 +227,9 @@ function suggested(tags) {
         roles[a].filter((x) => tags.includes(x)).length,
     )
 }
+function resumeTerms(tags) {
+  return [...new Set([...suggested(tags), ...tags])]
+}
 const aliases = {
   softwareengineer: /software|sde\b|developer|swe\b/,
   frontend: /front ?end|react|ui developer/,
@@ -215,7 +250,7 @@ function reasonsFor(job, p = {}) {
   const title = normalized(job.title),
     terms =
       p.mode === 'resume'
-        ? suggested(p.tags || [])
+        ? resumeTerms(p.tags || [])
         : (p.roles || '')
             .split(',')
             .map((x) => x.trim())
