@@ -5,8 +5,20 @@ d=str(Path(__file__).resolve().parents[1].resolve())
 with sync_playwright() as w:
  c=w.chromium.launch_persistent_context(tempfile.mkdtemp(),executable_path=os.getenv('CHROMIUM'),headless=True,args=['--disable-dev-shm-usage'])
  c.set_default_timeout(4500)
- c.add_init_script("""let memory={},listeners=[],onChange=(...args)=>listeners.forEach(f=>f(...args));window.chrome=window.chrome||{};chrome.runtime={sendMessage:async()=>true};chrome.tabs={create:async x=>window.opened=x.url};chrome.storage={local:{set:async x=>{Object.assign(memory,x);onChange(x,'local')},remove:async keys=>{for(let k of [keys].flat())delete memory[k];onChange({},'local')},get:async()=>memory},onChanged:{addListener:f=>listeners.push(f)}}""")
- url=(Path(d)/'desk.html').resolve().as_uri()
+ c.add_init_script("""window.memory={};let listeners=[],onChange=(...args)=>listeners.forEach(f=>f(...args));window.chrome=window.chrome||{};chrome.runtime={sendMessage:async()=>true};chrome.tabs={create:async x=>window.opened=x.url};chrome.storage={local:{set:async x=>{Object.assign(memory,x);onChange(x,'local')},remove:async keys=>{for(let k of [keys].flat())delete memory[k];onChange({},'local')},get:async()=>memory},onChanged:{addListener:f=>listeners.push(f)}}""")
+ url='https://desk.test/desk.html'
+ def serve(r):
+  name=r.request.url.split('/')[-1]
+  if name=='test-worker.js':
+   return r.fulfill(content_type='application/javascript',body='''let data, listener
+self.chrome={runtime:{onStartup:{addListener(){}},onInstalled:{addListener(){}}},
+storage:{onChanged:{addListener:f=>listener=f},local:{get:async()=>data,set:async changes=>{Object.assign(data,changes);postMessage(changes)}}}}
+importScripts("core.js","exceljs.min.js","excel.js")
+onmessage=e=>{data=e.data;listener({"log:example":{}},'local')}''')
+  path=Path(d)/name
+  if path.is_file():return r.fulfill(path=str(path))
+  r.abort()
+ c.route('https://desk.test/**',serve)
  page=c.new_page();page.on("pageerror",lambda e:print("ERROR",e));page.goto(url);page.wait_for_selector('#fields input')
  for k,v in [('first','Test'),('last','User'),('email','test@example.com'),('phone','1234567890'),('city','Bengaluru'),('college','Test College')]:
   page.fill('#profile [name='+k+']',v)
@@ -25,10 +37,42 @@ with sync_playwright() as w:
  page.select_option('#method','manual')
  page.get_by_text('Save',exact=True).click();page.click('#saved');page.wait_for_selector('article')
  page.on('dialog',lambda a:a.accept());page.get_by_text('Mark applied').click();page.click('#past');page.wait_for_selector('article');print('tracker pass')
- page.evaluate("""window.showSaveFilePicker=async()=>({name:'test.xlsx',getFile:async()=>({size:0,lastModified:1}),createWritable:async()=>({write:async v=>window.writes=(window.writes||0)+Number(v.byteLength>100),close:async()=>{}})})""")
- page.click('#sync');page.wait_for_function('()=>window.writes===1')
+ page.evaluate('''()=>{
+    window.showSaveFilePicker=async()=>(await navigator.storage.getDirectory()).getFileHandle('test.xlsx',{create:true})
+    window.excelWorker=new Worker('test-worker.js')
+    excelWorker.onmessage=e=>chrome.storage.local.set(e.data)
+    excelWorker.onerror=e=>{throw new Error(e.message)}
+    chrome.storage.onChanged.addListener(changes=>{
+      if(Object.keys(changes).some(k=>k.startsWith('log:')))excelWorker.postMessage(memory)
+    })
+ }''')
+ page.click('#sync');page.wait_for_function('()=>!!memory.workbookHash');page.evaluate('window.oldHash=memory.workbookHash')
  page.locator('article select').select_option('Interview')
- page.wait_for_function('()=>window.writes===2');print('sync passed')
+ page.wait_for_function('()=>memory.workbookHash!==window.oldHash')
+ assert page.evaluate('''async()=>{
+   const file=await excelHandle()
+   const book=await new ExcelJS.Workbook().xlsx.load(await (await file.getFile()).arrayBuffer())
+   const sheet=book.getWorksheet('Applications')
+   return sheet.rowCount===2 && sheet.getCell('D2').value==='Interview' && !!sheet.getCell('C2').value
+ }''')
+ page.evaluate('''async()=>{
+    window.oldHash=memory.workbookHash
+    await chrome.storage.local.set({'log:second':{id:'second',company:'Example Two',title:'Backend Intern',source:'Wellfound',date:day(),status:'Confirmed',loc:'Bengaluru'}})
+ }''')
+ page.wait_for_function('()=>memory.workbookHash!==window.oldHash')
+ assert page.evaluate('''async()=>{
+    const book=await new ExcelJS.Workbook().xlsx.load(await (await (await excelHandle()).getFile()).arrayBuffer())
+    const sheet=book.getWorksheet('Applications')
+    return sheet.rowCount===3 && sheet.getCell('A3').value==='Example Two' && book.getWorksheet('Daily progress').getCell('F2').value===2
+ }''')
+ page.evaluate('''async()=>{
+    const f=await excelHandle(),w=await f.createWritable()
+    await w.write('external edit');await w.close()
+    excelWorker.postMessage(memory)
+ }''')
+ page.wait_for_function("()=>memory.excelMessage.includes('edited outside')")
+ assert page.evaluate("async()=>await (await (await showSaveFilePicker()).getFile()).text()")=='external edit'
+ print('Background Excel status, application date, single row and external edit protection passed')
  page.click('#newmail')
  for k,v in [('company','NewCo'),('title','React Intern'),('loc','Hybrid Bengaluru'),('to','hiring@example.com')]:
   page.fill('#emailForm [name='+k+']',v)

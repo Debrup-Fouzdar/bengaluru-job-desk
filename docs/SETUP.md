@@ -6,7 +6,7 @@ A local Chrome extension for finding Bengaluru internships and early-career jobs
 
 1. Download the source from GitHub using **Code → Download ZIP** and extract it.
 2. For a first install, enable Developer mode at `chrome://extensions`, select **Load unpacked** and choose the folder containing manifest.json.
-3. For an update, export a backup first. Replace files **in the same installed folder** and click Reload on the extension. Keep the same folder and Chrome profile to retain local records. Avoid uninstalling. When upgrading from 1.2, 2.0, 2.1.0, 2.1.1 or 2.1.2 with Gmail configured, keep your local manifest.json and change just its version to 2.1.3. The other manifest settings are unchanged.
+3. For an update, export a backup first. Replace files **in the same installed folder** and click Reload on the extension. Keep the same folder and Chrome profile to retain local records. Avoid uninstalling. When upgrading from 1.2, 2.0, 2.1.0, 2.1.1, 2.1.2 or 2.1.3 with Gmail configured, keep your local manifest.json and change just its version to 2.1.4. The other manifest settings are unchanged.
 4. Pin Job desk. Save Applicant details, choose **Update résumé**, then **Preview PDF**. Use a PDF up to 4 MB. Replacing or removing it stops remaining queued applications. Check existing open forms separately.
 5. Select **Find openings**. The dashboard refreshes public employer feeds every 15 minutes while Chrome is running. Check unavailable boards and deadlines manually. These are title and location matches, not verified eligibility.
 
@@ -51,7 +51,7 @@ Save a portal job **before** applying. A clear receipt subject with one tracked 
 
 ## Excel
 
-**Start Excel sync** creates a fresh dedicated workbook. The Daily progress sheet counts submissions by IST date and portal. Every tracker change regenerates the workbook from the local log, adding new records and updating statuses by listing ID. Use **Resume Excel sync** to select the last unchanged synced workbook after reopening. Keep one dashboard tab open. External edits, file locks and existing unrelated workbooks are unsupported. Use **Export Excel** or **Export CSV** for independent snapshots.
+**Start Excel sync** creates a fresh dedicated workbook. The Daily progress sheet counts submissions by IST date and portal. Every tracker change regenerates the workbook from the local log, adding new records and updating statuses by listing ID. Use **Resume Excel sync** to select the last unchanged synced workbook after reopening. The background worker updates the file even with the dashboard closed. Chrome must be running with file access. If permission expires, close Excel and use Resume Excel sync. Stop Excel sync disconnects the file. External edits, file locks and existing unrelated workbooks are unsupported. Use **Export Excel** or **Export CSV** for independent snapshots.
 
 Dates use IST. Drafts and unconfirmed attempts have no applied date. Update screening, assessment, interview, offer, rejection and withdrawal in the dashboard. Recognition of employer confirmation pages is best effort. Different posting URLs can represent the same vacancy.
 
