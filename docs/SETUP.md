@@ -8,14 +8,14 @@ A local Chrome extension for finding Bengaluru internships and early-career jobs
 2. For a first install, enable Developer mode at `chrome://extensions`, select **Load unpacked** and choose the folder containing manifest.json.
 3. For an update, export a backup first. Replace files **in the same installed folder** and click Reload on the extension. Keep the same folder and Chrome profile to retain local records. Avoid uninstalling. When upgrading from 1.2 with Gmail configured, keep your local manifest.json and change just its version to 2.0.0. The other manifest settings are unchanged.
 4. Pin Job desk. Save Applicant details, choose **Update résumé**, then **Preview PDF**. Use a PDF up to 4 MB. Replacing or removing it stops remaining queued applications. Check existing open forms separately.
-5. Select **Find openings**. The dashboard refreshes public employer feeds daily while Chrome is running. Check unavailable boards and deadlines manually. These are title and location matches, not verified eligibility.
+5. Select **Find openings**. The dashboard refreshes public employer feeds every 15 minutes while Chrome is running. Check unavailable boards and deadlines manually. These are title and location matches, not verified eligibility.
 
 ## Applications
 
 - **Manual** opens an employer form and fills common fields and a résumé. Verify before submitting. Opening the plain listing link does not autofill.
 - **Auto** lets you select individual direct forms or all eligible visible forms. Review the full list, including selections from other filters, then approve one batch. Keep the dashboard open. The queue tries one form at a time. Stop queue cancels remaining work. Already delivered data cannot be recalled.
 - Supported form hosts are Greenhouse and Lever. Use only where permitted. Complex questions, consent, verification, cross-site actions and incomplete uploads can block submission. The extension cannot guarantee detection of every question or restriction. Check **Shortlist** for skipped forms and **Applications** for uncertain receipts. Check for a real confirmation before retrying.
-- Use LinkedIn, Naukri and Wellfound directly. Their cards open portal searches. Use the pinned popup to track individual listings or enter a link manually. Each has a daily goal of ten. No portal scraping or automated portal submission.
+- Use LinkedIn, Naukri and Wellfound directly. Their cards open portal searches. Use the pinned popup to track individual listings or enter a link manually. Each has a daily goal of ten. The daily totals reset at midnight IST. History remains in Chrome. Saving through the popup watches the current listing for a newly displayed success message for 30 minutes. Navigation ends the watch. No portal scraping or automated portal submission.
 - Hybrid only checks explicit labels in the title, location or workplace metadata. For manual records include Hybrid in the listed location. Verify the Bengaluru option on multi-city postings.
 - Only enter real information. Fill in the optional Introduction and Availability fields for your own email template. Review and edit it before reuse. Never pay to apply.
 
@@ -41,7 +41,7 @@ Save a portal job **before** applying. A clear receipt subject with one tracked 
 
 ## Excel
 
-**Start Excel sync** creates a fresh dedicated workbook. Every tracker change regenerates the workbook from the local log, adding new records and updating statuses by listing ID. Use **Resume Excel sync** to select the last unchanged synced workbook after reopening. Keep one dashboard tab open. External edits, file locks and existing unrelated workbooks are unsupported. Use **Export Excel** or **Export CSV** for independent snapshots.
+**Start Excel sync** creates a fresh dedicated workbook. The Daily progress sheet counts submissions by IST date and portal. Every tracker change regenerates the workbook from the local log, adding new records and updating statuses by listing ID. Use **Resume Excel sync** to select the last unchanged synced workbook after reopening. Keep one dashboard tab open. External edits, file locks and existing unrelated workbooks are unsupported. Use **Export Excel** or **Export CSV** for independent snapshots.
 
 Dates use IST. Drafts and unconfirmed attempts have no applied date. Update screening, assessment, interview, offer, rejection and withdrawal in the dashboard. Recognition of employer confirmation pages is best effort. Different posting URLs can represent the same vacancy.
 
@@ -49,4 +49,4 @@ Dates use IST. Drafts and unconfirmed attempts have no applied date. Update scre
 
 The profile, PDF and tracker live in unencrypted local Chrome storage. Never commit them. The extension uses the active tab for explicitly invoked helpers, public board APIs for search, and optional Google identity for email and portal checks. Forms can save partial entries. No third-party AI service is called.
 
-Edit core.js for employer lists, desk.js for templates and tracking, queue.js for batch selection, and style.css for the theme. Run `node checks.cjs` to test filtering and simulated application state. Reload the unpacked extension after editing. ExcelJS 4.4.0 is included under the MIT license in ExcelJS-LICENSE.txt.
+Edit core.js for employer lists, desk.js for templates and tracking, queue.js for batch selection, and style.css for the theme. Run `node checks.cjs` to test filtering and simulated application state. Reload the unpacked extension after editing. Bundled dependencies retain their original notices in [ExcelJS-LICENSE.txt](../ExcelJS-LICENSE.txt) and [PDFjs-LICENSE.txt](../PDFjs-LICENSE.txt).

@@ -16,8 +16,9 @@ with sync_playwright() as w:
   page.set_input_files('#pdf',{'name':name,'mimeType':'application/pdf','buffer':b'%PDF-test'})
   page.wait_for_function('name=>document.getElementById("file").textContent.includes(name)',arg=name)
  print('profile and replacement pass')
- page.evaluate("""async()=>chrome.storage.local.set({jobs:[{title:'Developer Intern',company:'Example',source:'Lever',loc:'Bengaluru',id:'https://jobs.lever.co/example/1',url:'https://jobs.lever.co/example/1/apply'}]})""")
+ page.evaluate("""async()=>chrome.storage.local.set({checked:Date.now(),total:1,failed:[],jobs:[{title:'Developer Intern',company:'Example',source:'Lever',loc:'Bengaluru',id:'https://jobs.lever.co/example/1',url:'https://jobs.lever.co/example/1/apply'}]})""")
  page.wait_for_selector('article')
+ page.select_option('#age','24');assert page.locator('article').count()==0;page.select_option('#age','')
  page.select_option('#method','auto')
  page.click('#pick')
  assert '(1)' in page.inner_text('#run')
@@ -38,7 +39,11 @@ with sync_playwright() as w:
  assert page.locator('article').count()==1
  page.select_option('#work','')
  with page.expect_download() as dl:page.click('#excel')
- assert dl.value.path().read_bytes().startswith(b'PK')
+ from zipfile import ZipFile
+ with ZipFile(dl.value.path()) as z:
+  assert z.testzip() is None
+  assert b'Daily progress' in z.read('xl/workbook.xml')
+  assert b'Interview' in z.read('xl/sharedStrings.xml')
  print('Gmail, hybrid filter, Excel export passed')
  page.evaluate('''()=>{chrome.runtime.getManifest=()=>({oauth2:{client_id:'mock'}});chrome.identity={getAuthToken:async()=>({token:'mock'})};window.fetch=async (url,options)=>{if(url.endsWith('userinfo'))return {ok:true,json:async()=>({email:'test@example.com'})};window.sample=JSON.parse(options.body).raw;return {ok:true,json:async()=>({id:'mock-id'})}}}''')
  page.click('#newmail')
@@ -76,4 +81,9 @@ with sync_playwright() as w:
  p.mouse.click(box['x']+50,box['y']+box['height']-34)
  p.wait_for_function("()=>document.title==='sent'")
  print('Required question pause and resume passed')
+ watcher=Path(d,'popup.js').read_text().split('function watchReceipt(')[1]
+ p.add_script_tag(content='function watchReceipt('+watcher)
+ p.evaluate('''async()=>{await chrome.storage.local.set({tracked:{status:'Saved'}});watchReceipt(location.href,'tracked');document.body.insertAdjacentHTML('beforeend','<div role="alert">Your application was submitted.</div>')}''')
+ p.wait_for_function("async()=>(await chrome.storage.local.get('tracked')).tracked.status==='Confirmed'")
+ print('Portal receipt watcher passed')
  c.close()
