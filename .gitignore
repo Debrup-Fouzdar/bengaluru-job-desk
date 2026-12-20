@@ -1,0 +1,9 @@
+*.pdf
+*.xlsx
+*.csv
+*.zip
+.env*
+*credentials*.json
+client_secret*
+node_modules/
+*.local.*

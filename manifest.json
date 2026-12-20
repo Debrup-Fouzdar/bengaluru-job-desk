@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "Bengaluru \u2022 Job desk",
+  "version": "1.2.0",
+  "description": "Find Bengaluru fresher openings and assist with approved direct applications.",
+  "permissions": [
+    "storage",
+    "alarms",
+    "scripting",
+    "activeTab",
+    "identity"
+  ],
+  "host_permissions": [
+    "https://boards-api.greenhouse.io/*",
+    "https://api.lever.co/*",
+    "https://gmail.googleapis.com/*",
+    "https://www.googleapis.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Job desk"
+  },
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://jobs.lever.co/*",
+        "https://job-boards.greenhouse.io/*",
+        "https://boards.greenhouse.io/*"
+      ],
+      "js": [
+        "core.js",
+        "apply.js",
+        "receipt.js"
+      ]
+    }
+  ]
+}

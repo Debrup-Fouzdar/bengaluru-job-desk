@@ -1,0 +1,236 @@
+const $=id=>document.getElementById(id),db=chrome.storage.local
+const portals={LinkedIn:'https://www.linkedin.com/jobs/search/?keywords=Software%20Engineer&location=Bengaluru%2C%20Karnataka%2C%20India&f_E=1%2C2',Naukri:'https://www.naukri.com/software-developer-jobs-in-bangalore?experience=0',Wellfound:'https://wellfound.com/location/bangalore'}
+const defaults={first:'',last:'',email:'',phone:'',github:'',linkedin:'',city:'',college:'',year:'2027'}
+let shownJobs=[]
+let mode='open',data={},logs=[]
+function el(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
+function link(p,text,url){const a=el('a',text,p);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a}
+function button(p,text,fn){const b=el('button',text,p);b.onclick=fn;return b}
+function notice(t){$('notice').textContent=t}
+const questions={
+ Introduction:'I built a résumé-based interview platform using React, Express and MongoDB and practise data structures and algorithms in Java.',
+ Availability:'I am available for an internship in Bengaluru.',
+}
+for(const [k,v] of Object.entries(questions))button($('answers'),k,async()=>{$('answer').textContent=v;await navigator.clipboard.writeText(v);notice('Copied '+k)})
+async function start(){
+ const {profile}=await db.get('profile')
+ $('setup').open=!profile
+ for(const [k,v] of Object.entries(defaults)){
+ const input=el('input','',el('label',k.toUpperCase(),$('fields')))
+ input.name=k;input.value=profile?.[k]??v;input.required=!['linkedin','github'].includes(k)
+ input.type=k==='email'?'email':['linkedin','github'].includes(k)?'url':'text'
+ }
+ await render()
+}
+$('profile').onsubmit=async e=>{
+ e.preventDefault()
+ const profile=Object.fromEntries(new FormData(e.target))
+ await db.set({profile});$('setup').open=false;notice('Saved on this device.')
+}
+$('update').onclick=()=>$('pdf').click()
+$('view').onclick=async()=>{
+ const b=atob(data.pdf.content.split(',')[1])
+ const url=URL.createObjectURL(new Blob([Uint8Array.from(b,c=>c.charCodeAt(0))],{type:'application/pdf'}))
+ await chrome.tabs.create({url});setTimeout(()=>URL.revokeObjectURL(url),60000)
+}
+$('remove').onclick=()=>{if(confirm('Remove the saved PDF from Job desk?'))db.remove('pdf')}
+$('pdf').onchange=async()=>{
+ const f=$('pdf').files[0];$('pdf').value=''
+ let update={}
+ if(f){
+ if(f.size>4194304||await f.slice(0,5).text()!=='%PDF-')return alert('Choose a valid PDF up to 4 MB')
+ const reader=new FileReader()
+ const content=await new Promise(resolve=>{reader.onload=()=>resolve(reader.result);reader.readAsDataURL(f)})
+ update.pdf={revision:crypto.randomUUID(),name:f.name,content,date:day()}
+ }
+ await db.set(update);notice('Résumé updated locally.')
+}
+$('clear').onclick=async()=>{if(confirm('Remove saved details and PDF? This stops any active queue.')){await db.remove(['profile','pdf']);location.reload()}}
+$('manual').onsubmit=async e=>{
+ e.preventDefault()
+ try{
+ const j=Object.fromEntries(new FormData(e.target)),u=new URL(j.url)
+ j.id=key(j.url)
+ j.source=Object.keys(portals).find(k=>[k.toLowerCase()+'.com','www.'+k.toLowerCase()+'.com'].includes(u.hostname))
+ if(!j.source||u.pathname.length<4||!city(j.loc))throw Error('Use a LinkedIn, Naukri or Wellfound job link with Bengaluru or Bangalore in the location.')
+ if(data['log:'+j.id])throw Error('Already tracked')
+ await record(j,'Saved');e.target.reset();mode='saved';await render()
+ }catch(err){notice(err.message)}
+}
+async function record(j,status){await db.set({['log:'+j.id]:{...changed(j,status,j.attempt||day())}})}
+async function render(){
+ data=await db.get(null);logs=Object.keys(data).filter(k=>k.startsWith('log:')).map(k=>data[k])
+ $('file').textContent=data.pdf?data.pdf.name+' · Updated '+data.pdf.date+' IST':'Choose a PDF up to 4 MB before applying.'
+ $('view').disabled=$('remove').disabled=!data.pdf
+ $('stats').replaceChildren()
+ const today=logs.filter(j=>applicationDate(j)===day())
+ for(const [name,url] of Object.entries(portals)){
+ const a=link($('stats'),name+' ↗',url);el('b',today.filter(j=>j.source===name).length+' / 10',a);el('small','Confirmed today',a)
+ }
+ $('info').textContent='Direct applications today: '+today.filter(j=>!portals[j.source]&&j.via!=='Gmail').length+' · Gmail: '+today.filter(j=>j.via==='Gmail').length+' · '+(data.checked?new Date(data.checked).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST · '+(data.total-data.failed.length)+'/'+data.total+' feeds reached. '+(data.failed.length===data.total?'Offline. Previous results may be stale. ':'')+(data.failed.length?'Unavailable: '+data.failed.join(', '):''):'Waiting for first scan.')
+ draw()
+}
+function draw(){
+ for(const m of ['open','saved','past'])$(m).classList.toggle('active',mode===m)
+ const allowed=j=>!$('work').value||isHybrid(j)
+ const matches=(data.jobs||[]).filter(allowed).filter(j=>!data['log:'+j.id])
+ const rows=(mode==='open'?matches:logs.filter(j=>mode==='saved'?j.status==='Saved':j.status!=='Saved')).filter(allowed).filter(j=>(j.company+' '+j.title+' '+j.loc).toLowerCase().includes($('q').value.trim().toLowerCase()))
+ shownJobs=rows;summary()
+ $('open').textContent='Matches · '+matches.length
+ $('list').replaceChildren()
+ if(!rows.length)el('section',mode==='open'?'No matching openings here yet. Try the portal searches above or refresh the employer feeds.':'No jobs here yet.',$('list'))
+ for(const j of rows){
+ const a=el('article','',$('list')),d=el('div','',a),tools=el('div','',a);tools.className='row'
+ el('b',j.company+' · '+j.source,d);el('h2',j.title,d);el('small',j.loc+(isHybrid(j)?' · Hybrid':'')+(j.status?' · '+j.status+' · '+(applicationDate(j)||j.date):''),d)
+ if(j.note&&j.status==='Saved')el('p',j.note,d)
+ queueControls(tools,j)
+ if(j.url)link(tools,'Open ↗',j.url)
+ if(!j.status||j.status==='Saved'||j.status==='Draft'){
+ if(supported(j)&&j.status!=='Draft')button(tools,'Open & autofill',()=>launch(j)).className='go'
+ button(tools,'Gmail draft',()=>compose(j))
+ }
+ if(applicationDate(j)){
+ const select=el('select','',tools);select.setAttribute('aria-label','Application status')
+ for(const v of ['Confirmed','Screening','Assessment','Interview','Offer','Rejected','Withdrawn'])el('option',v,select)
+ select.value=j.status;select.onchange=()=>record(j,select.value)
+ }
+ if(j.status==='Check receipt')button(tools,'Not submitted',()=>record({...j,attempt:''},'Saved'))
+ if(!j.status)button(tools,'Save',()=>record(j,'Saved'))
+ if(!applicationDate(j))button(tools,j.status==='Draft'?'Mark sent':'Mark applied',()=>{if(confirm('Did you send or confirm the application for '+j.title+' at '+j.company+'?'))record(j,'Confirmed')})
+ if(j.status)button(tools,'Remove',()=>{if(confirm('Remove this record and its duplicate protection?'))db.remove('log:'+j.id)})
+ }
+}
+for(const m of ['open','saved','past'])$(m).onclick=()=>{mode=m;draw()}
+$('q').oninput=draw
+$('scan').onclick=async()=>{const b=$('scan');b.disabled=true;b.textContent='Searching…';try{await chrome.runtime.sendMessage('scan');await render()}finally{b.disabled=false;b.textContent='Find openings'}}
+$('csv').onclick=()=>{
+ const cols=['applied','date','status','source','company','title','loc','url']
+ const quote=x=>'"'+String(x).replace(/^([\s]*[=+@-])/,"'$1").replaceAll('"','""')+'"'
+ const str=[cols.join(','),...logs.map(j=>cols.map(k=>quote(k==='applied'?applicationDate(j):j[k]||'')).join(','))].join('\r\n')
+ const a=document.createElement('a');a.download='Applications-'+day()+'.csv';a.href=URL.createObjectURL(new Blob(['\ufeff'+str],{type:'text/csv'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+chrome.storage.onChanged.addListener((c,area)=>{if(area==='local')render()})
+window.addEventListener('DOMContentLoaded',start)
+$('work').onchange=draw
+async function launch(j){
+ if(!data.profile||!data.pdf){$('setup').open=true;return alert('Save Applicant details and a PDF résumé first.')}
+ const url=new URL(j.url)
+ if(!hosts.includes(url.hostname)||url.protocol!=='https:')return alert('Use Open and complete this external form manually.')
+ const tab=await chrome.tabs.create({url:'about:blank',active:false})
+ await chrome.storage.session.set({['fill'+tab.id]:{id:j.id,time:Date.now(),origin:url.origin}})
+ await chrome.tabs.update(tab.id,{url:j.url,active:true})
+}
+const mail=$('emailForm'),field=k=>mail.elements.namedItem(k)
+let target
+function template(){
+ const p=data.profile,c=field('company').value.trim()||'[Company]',t=field('title').value.trim()||'[Role]'
+ field('subject').value='Application for '+t+' at '+c+' | '+p.first+' '+p.last
+ field('body').value=`Dear ${c} Hiring Team,
+
+I’m applying for the ${t} position in Bengaluru. I’m studying Electronics and Communication Engineering at ${p.college||defaults.college} and expect to graduate in ${p.year||'2027'}.
+
+${/support|customer/i.test(t)?'While building a résumé-based interview platform, I worked on authentication and deployment issues across React and Express. I would bring that debugging experience to customer support.':/front.?end|react/i.test(t)?'I built a React interface for a résumé-based interview platform that lets candidates practise questions and review feedback. I connected it to an Express backend and MongoDB.':'I built a résumé-based interview platform using React, Express and MongoDB. It generates questions from a candidate’s résumé and gives feedback on their answers. I also practise data structures and algorithms in Java.'}
+
+I can start immediately and relocate to Bengaluru. I’ve attached my résumé and would welcome the chance to discuss my work.
+
+Best regards,
+${p.first} ${p.last}
+${p.phone}
+${p.email}
+${p.github||''}`.trim()
+}
+function compose(j={}){
+ if(!data.profile){$('setup').open=true;return alert('Save your applicant details first.')}
+ target=j;mail.reset()
+ for(const k of ['company','title','loc','to']){field(k).value=j[k]||'';field(k).readOnly=!!j.id&&k!=='to'}
+ template()
+ if(j.message){field('subject').value=j.subject;field('body').value=j.message}
+ $('attach').textContent='Send with PDF uses '+(data.pdf?.name||'a saved résumé (upload one first)')+'. For Gmail drafts, click the extension in the compose tab to attach, or attach manually. Edit the example project, degree and availability and check the recipient before sending.'
+ $('compose').showModal()
+}
+$('newmail').onclick=()=>compose()
+$('cancel').onclick=()=>$('compose').close()
+$('resetText').onclick=template
+for(const k of ['company','title'])field(k).oninput=()=>{if(!mail.dataset.edited)template()}
+for(const k of ['subject','body'])field(k).oninput=()=>mail.dataset.edited='yes'
+$('compose').onclose=()=>delete mail.dataset.edited
+mail.onsubmit=async e=>{
+ e.preventDefault()
+ const {company,title,loc,to,subject,body}=Object.fromEntries(new FormData(mail))
+ if(!city(loc)||!company.trim()||!title.trim())return alert('Check the company, role and Bengaluru location.')
+ const id=target.id||'gmail:'+company.trim().toLowerCase()+'|'+title.trim().toLowerCase()
+ const prev=(await db.get('log:'+id))['log:'+id]
+ if(prev&&(!target.id||!['Draft','Saved'].includes(prev.status)))return alert('Already tracked. Check Applications or Shortlist.')
+ if(e.submitter===$('sendPdf'))return sendGmail({...target,id,company,title,loc,to,subject,message:body,source:target.source||'Gmail',via:'Gmail'})
+ const url='https://mail.google.com/mail/?'+new URLSearchParams({view:'cm',fs:'1',to,su:subject,body})
+ await record({...target,id,company,title,loc,to,subject,message:body,source:target.source||'Gmail',via:'Gmail'},'Draft')
+ $('compose').close();mode='past';await render()
+ const opened=await chrome.tabs.create({url})
+ if(opened?.id)await chrome.storage.session.set({['draft'+opened.id]:{to,subject,time:Date.now()}})
+}
+async function workbook(){
+ const rows=Object.entries(await db.get(null)).filter(([k])=>k.startsWith('log:')).map(([,j])=>j)
+ const book=new ExcelJS.Workbook()
+ const sheet=book.addWorksheet('Applications',{views:[{state:'frozen',ySplit:1}]})
+ const header=['Company','Role','Applied on (IST)','Status','Updated (IST)','Source','Method','Location','Work mode','Job link','Recruiter email','Résumé','Notes']
+ sheet.addRow(header)
+ const dateCell=d=>d?new Date(d+'T00:00:00Z'):''
+ for(const j of rows){
+ const row=sheet.addRow([j.company,j.title,dateCell(applicationDate(j)),j.status,dateCell(j.date),j.source,j.via||'Portal / form',j.loc,isHybrid(j)?'Hybrid':String(j.workplace||'Unspecified'),j.url||'',j.to||'',j.resume||'',j.note||''])
+ row.height=30
+ row.eachCell(cell=>{cell.alignment={vertical:'middle',wrapText:true};cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:row.number%2?'FFFFFFFF':'FFEFF6F6'}}})
+ row.getCell(4).font={bold:true,color:{argb:applicationDate(j)?'FF086855':'FF994821'}}
+ }
+ sheet.autoFilter='A1:M'+Math.max(1,rows.length+1)
+ ;[24,38,19,21,19,18,18,28,20,52,36,30,42].forEach((w,i)=>sheet.getColumn(i+1).width=w)
+ for(const i of [3,5])sheet.getColumn(i).numFmt='dd mmm yyyy'
+ sheet.getRow(1).height=26
+ sheet.getRow(1).eachCell(c=>{c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF153443'}};c.font={bold:true,color:{argb:'FFFFFFFF'}};c.alignment={vertical:'middle'}})
+ return book.xlsx.writeBuffer()
+}
+$('excel').onclick=async()=>{
+ try{
+ const a=document.createElement('a');a.download='Job-desk-'+day()+'.xlsx'
+ a.href=URL.createObjectURL(new Blob([await workbook()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+ }catch(err){notice('Excel export failed. Try Export CSV. '+err.message)}
+}
+let handle,queue=Promise.resolve(),lastModified
+function sync(){
+ const file=handle
+ if(!file)return
+ queue=queue.then(async()=>{
+ if(file!==handle)return
+ const out=await workbook()
+ if((await file.getFile()).lastModified!==lastModified)throw Error('Workbook changed outside Job desk. Start a new workbook.')
+ const writer=await file.createWritable()
+ await writer.write(out);await writer.close()
+ lastModified=(await file.getFile()).lastModified
+ await db.set({workbookHash:await digest(out)})
+ $('syncInfo').textContent='Synced to '+file.name+' at '+new Date().toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata'})+' IST. Keep this tab open and edit statuses here.'
+ }).catch(err=>{handle=null;$('sync').textContent='Start Excel sync';$('syncInfo').textContent='Sync stopped. '+err.message+' Your records are still in Job desk.'})
+}
+$('sync').onclick=async()=>{
+ if(handle){handle=null;$('sync').textContent='Start Excel sync';$('syncInfo').textContent='Sync stopped.';return}
+ if(!window.showSaveFilePicker)return alert('Use Export Excel in this browser.')
+ try{
+ const f=await window.showSaveFilePicker({suggestedName:'Bengaluru-applications-'+day()+'-'+Date.now()+'.xlsx',types:[{description:'Excel',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx']}}]})
+ const current=await f.getFile()
+ if(current.size)return alert('Choose a new empty file. Existing workbooks are protected.')
+ handle=f;lastModified=current.lastModified;$('sync').textContent='Stop Excel sync';sync()
+ }catch(err){if(err.name!=='AbortError')notice('Use Export Excel. '+err.message)}
+}
+chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&Object.keys(changes).some(k=>k.startsWith('log:')))sync()})
+async function digest(bytes){
+ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('')
+}
+$('resumeSync').onclick=async()=>{
+ if(handle)return alert('Stop the current sync first.')
+ try{
+ const [f]=await window.showOpenFilePicker({multiple:false,types:[{description:'Excel tracker',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx']}}]})
+ if(await f.requestPermission({mode:'readwrite'})!=='granted')return
+ const original=await f.getFile()
+ if(original.size>25000000||await digest(await original.arrayBuffer())!==(await db.get('workbookHash')).workbookHash)return alert('This is not the last unchanged synced file. Start a new file to avoid losing edits.')
+ handle=f;lastModified=original.lastModified;$('sync').textContent='Stop Excel sync';sync()
+ }catch(e){if(e.name!=='AbortError')notice('Could not resume. Use Start Excel sync or Export Excel.')}
+}
