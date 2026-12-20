@@ -6,13 +6,15 @@ A local Chrome extension for finding Bengaluru internships and early-career jobs
 
 1. Download the source from GitHub using **Code → Download ZIP** and extract it.
 2. For a first install, enable Developer mode at `chrome://extensions`, select **Load unpacked** and choose the folder containing manifest.json.
-3. For an update, export a backup first. Replace files **in the same installed folder** and click Reload on the extension. Keep the same folder and Chrome profile to retain local records. Avoid uninstalling. When upgrading from 1.2 or 2.0 with Gmail configured, keep your local manifest.json and change just its version to 2.1.0. The other manifest settings are unchanged.
+3. For an update, export a backup first. Replace files **in the same installed folder** and click Reload on the extension. Keep the same folder and Chrome profile to retain local records. Avoid uninstalling. When upgrading from 1.2, 2.0 or 2.1.0 with Gmail configured, keep your local manifest.json and change just its version to 2.1.1. The other manifest settings are unchanged.
 4. Pin Job desk. Save Applicant details, choose **Update résumé**, then **Preview PDF**. Use a PDF up to 4 MB. Replacing or removing it stops remaining queued applications. Check existing open forms separately.
 5. Select **Find openings**. The dashboard refreshes public employer feeds every 15 minutes while Chrome is running. Check unavailable boards and deadlines manually. These are title and location matches, not verified eligibility.
 
 ## Portal results
 
 Pin the extension. Open a portal from the dashboard, sign in if needed and run a Bengaluru search. Scroll to load result cards. Click Job Desk → **Import jobs from this page**. Repeat for each portal and for additional pages. Use it only on sites where permitted. The importer does not click Apply, read passwords or access other tabs.
+
+On Naukri, the main link opens the Campus fresher search. In combined mode use **Search internships** for the separate internship search. Job Desk applies date filters to imported cards locally. On LinkedIn's button-based results page, select a job, wait for its details to load, then click **Import selected LinkedIn job**. That layout may expose only one direct job link at a time. Wellfound can group multiple roles under the same company. Each role still needs its own Bengaluru location.
 
 Each column shows the first ten matching leads plus the number in reserve. **Tracked jobs** holds saved and submitted items. The extension keeps up to 120 parsed results per portal locally and stops recommending imports after 24 hours. Imported titles, URLs, employer names, locations, pay and date fields stay in Chrome. Check eligibility and current availability on the site.
 

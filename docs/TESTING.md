@@ -17,6 +17,7 @@ python -m pip install playwright
 python -m playwright install chromium
 python docs/smoke.py
 python docs/portal_test.py
+python docs/import_test.py
 ~~~
 
 Set CHROMIUM to an existing Chromium executable to use that browser. The script loads the dashboard as a local page, mocks Chrome APIs and Gmail, and intercepts the example employer URL. It checks the theme, profile, replacement PDF, workbook export, attachment content, manual and automatic form behavior, verification and an unanswered start-date field. No credentials are needed.
@@ -32,3 +33,7 @@ The portal test intercepts all search page requests with synthetic cards. It exe
 5. If using Gmail, test with your own account. Confirm sending and read permissions separately and verify revocation.
 
 The automated checks use fixtures. They cannot establish live OAuth, portal template coverage, employer acceptance or deliverability.
+
+## Portal layout regression checks
+
+The import test uses example cards modeled on Naukri Campus, a selected LinkedIn search result and multiple Wellfound roles under one employer. It runs the card reader, popup and dashboard with simulated browser messaging and storage. It checks that a Chennai role and a senior role stay out of Bengaluru recommendations. For an end-to-end check, load the extension in Chrome and confirm that one eligible listing from each portal appears with the right employer and location. Do not submit an application for a test.
