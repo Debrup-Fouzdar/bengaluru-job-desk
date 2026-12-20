@@ -87,6 +87,9 @@ function experienceMonths(value = '', description = false) {
     .toLowerCase()
     .replace(/&lt;.*?&gt;|<[^>]*>|&(?:nbsp|amp);/g, ' ')
     .replace(/&(?:ndash|mdash);/g, '-')
+    .replace(/(\d)\s*[-–—]\s*(years?|months?)\b/g, '$1 $2')
+    .replace(/\b(yrs?|mos?)\./g, '$1')
+    .replace(/\s+/g, ' ')
     .replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten)\b/g, (w) =>
       String('zero one two three four five six seven eight nine ten'.split(' ').indexOf(w)),
     )
@@ -97,25 +100,26 @@ function experienceMonths(value = '', description = false) {
       ? 0
       : null
   const amounts =
-    /\b(\d+(?:\.\d+)?)\s*\+?\s*(?:(?:years?|yrs?|months?|mos?)?\s*(?:[-–—]|to)\s*\d+(?:\.\d+)?\s*)?[- ]?(years?|yrs?|months?|mos?|yoe)\b/gi
+    /\b(\d+(?:\.\d+)?)\s*\+?\s*(?:(years?|yrs?|months?|mos?)?\s*(?:[-–—]|to)\s*\d+(?:\.\d+)?\s*)?[- ]?(years?|yrs?|months?|mos?|yoe)\b/gi
   for (const m of text.matchAll(amounts)) {
+    const unit = m[2] || m[3]
     const before = text.slice(Math.max(0, m.index - 45), m.index)
-    const after = text.slice(m.index + m[0].length).trimStart()
+    const after = text.slice(m.index + m[0].length).replace(/^[\s+'’]+/, '')
     if (
       /^(?:ago|old|duration|internship|contract|program|degree)\b/.test(after) ||
       /\b(?:posted|duration|starts? in)\s*:?\s*$/.test(before)
     )
       continue
     if (
-      (m[2].startsWith('m') || (description && m[2] !== 'yoe')) &&
+      (unit.startsWith('m') || (description && unit !== 'yoe')) &&
       !/\b(?:exp(?:erience)?|minimum|required)\s*:?\s*$/.test(before) &&
-      !/^(?:of )?(?:relevant |prior |industry |work |hands-on |professional |development |software |engineering )*(?:exp|required|minimum)/.test(
+      !/^(?:of )?(?:relevant |prior |industry |work |hands-on |professional |development |software |engineering )*(?:exp|required|minimum)|^(?:of )?[^,.;]{1,40}\bexperience\b/.test(
         after,
       )
     )
       continue
     const upperOnly = /\b(?:up to|at most|maximum|max|less than)\s*:?\s*$/.test(before)
-    min = Math.max(min ?? 0, upperOnly ? 0 : Math.ceil(+m[1] * (m[2].startsWith('m') ? 1 : 12)))
+    min = Math.max(min ?? 0, upperOnly ? 0 : Math.ceil(+m[1] * (unit.startsWith('m') ? 1 : 12)))
   }
   return min
 }
@@ -293,7 +297,8 @@ const aliases = {
 }
 function reasonsFor(job, p = {}) {
   const requiredMonths = job.minMonths ?? experienceMonths(job.title)
-  if (requiredMonths != null && requiredMonths > Math.round(Number(p.experience || 0) * 12)) return null
+  if (requiredMonths != null && requiredMonths > Math.floor(Number(p.experience || 0) * 12 + 1e-8))
+    return null
   if (
     job.source === 'Wellfound' &&
     (job.minMonths === undefined || (requiredMonths === null && !job.entrySignal))

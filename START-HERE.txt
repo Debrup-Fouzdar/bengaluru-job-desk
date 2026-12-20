@@ -1,1 +1,1 @@
-Open docs/SETUP.md for installation and updates. To keep Gmail connected, preserve your configured 1.2, 2.0, 2.1.0 or 2.1.1 manifest, change the version to 2.1.2 and replace the other files in the same folder. Reload in chrome://extensions. Do not uninstall.
+Open docs/SETUP.md for installation and updates. To keep Gmail connected, preserve your configured 1.2, 2.0, 2.1.0, 2.1.1 or 2.1.2 manifest, change the version to 2.1.3 and replace the other files in the same folder. Reload in chrome://extensions. Do not uninstall.

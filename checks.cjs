@@ -235,3 +235,17 @@ assert(ctx.reasonsFor(juniorOpening, { experience: '0.5' }))
 assert(!ctx.reasonsFor({ ...juniorOpening, minMonths: null }, {}))
 assert(!ctx.reasonsFor({ ...juniorOpening, minMonths: undefined }, {}))
 console.log('Experience limits and unverified Wellfound cards passed')
+for (const [text, expected] of [
+  ['6 months to 1 year of experience', 6],
+  ['6+ months of React experience', 6],
+  ['1 year ago', null],
+  ['3 yrs. ago', null],
+  ['1-year internship', null],
+  ['0–1 years', 0],
+  ['6 months+ of exp', 6],
+  ['1.5 years of work experience', 18],
+  ['6 months duration', null],
+])
+  assert.equal(ctx.experienceMonths(text), expected, text)
+assert(!ctx.reasonsFor(juniorOpening, { experience: '0.49' }))
+console.log('Mixed units, incomplete months and posting ages passed')

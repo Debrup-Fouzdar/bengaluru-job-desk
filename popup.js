@@ -122,11 +122,14 @@ async function init() {
     }
     const f = $('portal')
     f.hidden = false
+    f.oninput = ({ target }) => {
+      if (target.tagName === 'INPUT' && /^\s/.test(target.value)) target.value = target.value.trimStart()
+    }
     if (existing)
       for (const k of ['company', 'title', 'loc']) f.elements.namedItem(k).value = existing[k]
     f.onsubmit = async (e) => {
       e.preventDefault()
-      const j = Object.fromEntries(new FormData(f))
+      const j = Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, v.trim()]))
       if (!city(j.loc)) {
         $('msg').textContent = 'Only listings explicitly tied to Bengaluru.'
         return

@@ -88,7 +88,7 @@ function parseCard(row, source, now = Date.now()) {
     )
   )
     return
-  const minMonths = experienceMonths(text)
+  const minMonths = experienceMonths(title + '\n' + text)
   const entrySignal =
     /\b(interns?|internships?|freshers?|entry.level|new grad(?:uate)?|graduate trainee|trainee|apprentice|campus hire)\b/i.test(
       text,
