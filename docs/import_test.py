@@ -43,6 +43,12 @@ with sync_playwright() as w:
         portal.goto(url)
         portal.add_script_tag(path=str(root/"portal.js"))
         cards=portal.evaluate("s=>readCards(s)",name)
+        if name=="Wellfound":
+            portal.evaluate("filterWellfound(['/jobs/1234-java'])")
+            assert portal.get_by_text("Java Developer").is_visible()
+            assert not portal.get_by_text("Senior Engineer").is_visible()
+            portal.get_by_text("Show all").click()
+            assert portal.get_by_text("Senior Engineer").is_visible()
         popup.goto('about:blank')
         popup.add_init_script("""window.chrome??={};chrome.tabs={query:async()=>[{id:1,url:window.name}]};
             chrome.storage={local:{get:async()=>window.data,set:async x=>Object.assign(window.data,x)},
@@ -58,7 +64,7 @@ with sync_playwright() as w:
         assert [j['title'] for j in storage[key]]==expected,(name,popup.inner_text('#msg'),errors)
         print(name, 'popup import passed')
     desk.add_init_script("""window.chrome??={};window.data={};chrome.runtime={id:'test'};
-        chrome.storage={local:{get:async()=>window.data},onChanged:{addListener:()=>{}}}""")
+        chrome.storage={local:{get:async()=>window.data,set:async x=>Object.assign(window.data,x)},onChanged:{addListener:()=>{}}}""")
     desk.goto((root/'desk.html').as_uri())
     desk.evaluate('async state=>{window.data=state;await render()}',storage)
     for name,*_ in cases:
@@ -66,6 +72,17 @@ with sync_playwright() as w:
     link=desk.evaluate("portalAddress('Naukri',{roles:'Backend',kind:'both'})")
     assert link=='https://www.naukri.com/backend-jobs-in-bangalore?k=backend&l=bangalore&experience=0&qproductJobSource=2&naukriCampus=true'
     assert 'qinternshipFlag=true' in desk.evaluate("portalAddress('Naukri',{roles:'Backend',kind:'internships'})")
+    desk.fill('#profile [name=college]', '   Test College')
+    assert desk.input_value('#profile [name=college]')=='Test College'
+    desk.evaluate("""async()=>{const j=window.data['cards:Wellfound'][0]
+        j.minMonths=12
+        await render()}""")
+    rows=desk.locator('[data-portal="Wellfound"] .portalJob')
+    assert rows.count()==0
+    desk.fill('#prefs [name=experience]','1')
+    desk.evaluate("document.querySelector('#prefs').requestSubmit()")
+    desk.wait_for_function("()=>window.data.prefs?.experience==='1'")
+    assert rows.count()==1
     assert not errors,errors
     print('Three dashboard columns and Naukri routing passed')
     browser.close()

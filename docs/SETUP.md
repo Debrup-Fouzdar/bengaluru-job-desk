@@ -6,7 +6,7 @@ A local Chrome extension for finding Bengaluru internships and early-career jobs
 
 1. Download the source from GitHub using **Code → Download ZIP** and extract it.
 2. For a first install, enable Developer mode at `chrome://extensions`, select **Load unpacked** and choose the folder containing manifest.json.
-3. For an update, export a backup first. Replace files **in the same installed folder** and click Reload on the extension. Keep the same folder and Chrome profile to retain local records. Avoid uninstalling. When upgrading from 1.2, 2.0 or 2.1.0 with Gmail configured, keep your local manifest.json and change just its version to 2.1.1. The other manifest settings are unchanged.
+3. For an update, export a backup first. Replace files **in the same installed folder** and click Reload on the extension. Keep the same folder and Chrome profile to retain local records. Avoid uninstalling. When upgrading from 1.2, 2.0, 2.1.0, 2.1.1 or 2.1.2 with Gmail configured, keep your local manifest.json and change just its version to 2.1.3. The other manifest settings are unchanged.
 4. Pin Job desk. Save Applicant details, choose **Update résumé**, then **Preview PDF**. Use a PDF up to 4 MB. Replacing or removing it stops remaining queued applications. Check existing open forms separately.
 5. Select **Find openings**. The dashboard refreshes public employer feeds every 15 minutes while Chrome is running. Check unavailable boards and deadlines manually. These are title and location matches, not verified eligibility.
 
@@ -60,3 +60,9 @@ Dates use IST. Drafts and unconfirmed attempts have no applied date. Update scre
 The profile, PDF and tracker live in unencrypted local Chrome storage. Never commit them. The extension uses the active tab for explicitly invoked helpers, public board APIs for search, and optional Google identity for email and portal checks. Forms can save partial entries. No third-party AI service is called.
 
 Edit core.js for employer lists, desk.js for templates and tracking, queue.js for batch selection, and style.css for the theme. Run `node checks.cjs` to test filtering and simulated application state. Reload the unpacked extension after editing. Bundled dependencies retain their original notices in [ExcelJS-LICENSE.txt](../ExcelJS-LICENSE.txt) and [PDFjs-LICENSE.txt](../PDFjs-LICENSE.txt).
+
+### Filtering by experience
+
+Enter your years of professional experience and save preferences. Use 0 for a fresher, 0.5 for six months. The board compares your experience with stated minimums and keeps its early-career focus. A range starting at zero qualifies. Review the full description because listing text can omit requirements or describe a preference.
+
+On Wellfound open the extension and choose **Filter & import Wellfound jobs**. This filters the loaded rows using your saved preferences. Click **Show all** to undo. Run it again after loading more results or changing preferences. Reimport cards from earlier versions. Wellfound listings without a number need an internship or other explicit entry-level signal. Unverified Wellfound email leads stay out of recommendations. Saved jobs and application history are preserved.
