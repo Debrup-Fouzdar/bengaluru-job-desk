@@ -512,97 +512,6 @@ mail.onsubmit = async (e) => {
   if (opened?.id)
     await chrome.storage.session.set({ ['draft' + opened.id]: { to, subject, time: Date.now() } })
 }
-async function workbook() {
-  const rows = Object.entries(await db.get(null))
-    .filter(([k]) => k.startsWith('log:'))
-    .map(([, j]) => j)
-  const book = new ExcelJS.Workbook()
-  const sheet = book.addWorksheet('Applications', { views: [{ state: 'frozen', ySplit: 1 }] })
-  const header = [
-    'Company',
-    'Role',
-    'Applied on (IST)',
-    'Status',
-    'Updated (IST)',
-    'Source',
-    'Method',
-    'Location',
-    'Work mode',
-    'Job link',
-    'Recruiter email',
-    'Résumé',
-    'Notes',
-    'Salary',
-  ]
-  sheet.addRow(header)
-  const dateCell = (d) => (d ? new Date(d + 'T00:00:00Z') : '')
-  for (const j of rows) {
-    const row = sheet.addRow([
-      j.company,
-      j.title,
-      dateCell(applicationDate(j)),
-      j.status,
-      dateCell(j.date),
-      j.source,
-      j.via || 'Portal / form',
-      j.loc,
-      isHybrid(j) ? 'Hybrid' : String(j.workplace || 'Unspecified'),
-      j.url || '',
-      j.to || '',
-      j.resume || '',
-      j.note || '',
-      formatPay(j),
-    ])
-    row.height = 30
-    row.eachCell((cell) => {
-      cell.alignment = { vertical: 'middle', wrapText: true }
-      cell.fill = {
-        type: 'pattern',
-        pattern: 'solid',
-        fgColor: { argb: row.number % 2 ? 'FFFFFFFF' : 'FFEFF6F6' },
-      }
-    })
-    row.getCell(4).font = { bold: true, color: { argb: applicationDate(j) ? 'FF086855' : 'FF994821' } }
-  }
-  sheet.autoFilter = 'A1:N' + Math.max(1, rows.length + 1)
-  ;[24, 38, 19, 21, 19, 18, 18, 28, 20, 52, 36, 30, 42, 25].forEach(
-    (w, i) => (sheet.getColumn(i + 1).width = w),
-  )
-  for (const i of [3, 5]) sheet.getColumn(i).numFmt = 'dd mmm yyyy'
-  sheet.getRow(1).height = 26
-  sheet.getRow(1).eachCell((c) => {
-    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF153443' } }
-    c.font = { bold: true, color: { argb: 'FFFFFFFF' } }
-    c.alignment = { vertical: 'middle' }
-  })
-  const daily = book.addWorksheet('Daily progress', { views: [{ state: 'frozen', ySplit: 1 }] })
-  const names = Object.keys(portals)
-  daily.addRow(['Date (IST)', ...names, 'Other', 'Total', 'Goals met'])
-  const days = [...new Set([day(), ...rows.map(applicationDate).filter(Boolean)])].sort().reverse()
-  for (const date of days) {
-    const submitted = rows.filter((j) => applicationDate(j) === date)
-    const counts = names.map((name) => submitted.filter((j) => j.source === name).length)
-    const other = submitted.filter((j) => !names.includes(j.source)).length
-    const row = daily.addRow([
-      dateCell(date),
-      ...counts,
-      other,
-      submitted.length,
-      counts.filter((n) => n >= 10).length + ' / 3',
-    ])
-    row.height = 23
-    counts.forEach((n, i) => {
-      if (n >= 10) row.getCell(i + 2).font = { bold: true, color: { argb: 'FF086855' } }
-    })
-  }
-  daily.getColumn(1).numFmt = 'dd mmm yyyy'
-  daily.columns.forEach((c) => (c.width = 18))
-  daily.getRow(1).height = 26
-  daily.getRow(1).eachCell((c) => {
-    c.style = { ...sheet.getRow(1).getCell(1).style }
-  })
-  return book.xlsx.writeBuffer()
-}
 $('excel').onclick = async () => {
   try {
     const a = document.createElement('a')
@@ -618,41 +527,17 @@ $('excel').onclick = async () => {
     notice('Excel export failed. Try Export CSV. ' + err.message)
   }
 }
-let handle,
-  queue = Promise.resolve(),
-  lastModified
-function sync() {
-  const file = handle
-  if (!file) return
-  queue = queue
-    .then(async () => {
-      if (file !== handle) return
-      const out = await workbook()
-      if ((await file.getFile()).lastModified !== lastModified)
-        throw Error('Workbook changed outside Job desk. Start a new workbook.')
-      const writer = await file.createWritable()
-      await writer.write(out)
-      await writer.close()
-      lastModified = (await file.getFile()).lastModified
-      await db.set({ workbookHash: await digest(out) })
-      $('syncInfo').textContent =
-        'Synced to ' +
-        file.name +
-        ' at ' +
-        new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) +
-        ' IST. Keep this tab open and edit statuses here.'
-    })
-    .catch((err) => {
-      handle = null
-      $('sync').textContent = 'Start Excel sync'
-      $('syncInfo').textContent = 'Sync stopped. ' + err.message + ' Your records are still in Job desk.'
-    })
+function showExcel(state) {
+  $('sync').textContent = state.excelEnabled ? 'Stop Excel sync' : 'Start Excel sync'
+  if (state.excelMessage) $('syncInfo').textContent = state.excelMessage
 }
+db.get(null).then(showExcel)
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && (changes.excelEnabled || changes.excelMessage)) db.get(null).then(showExcel)
+})
 $('sync').onclick = async () => {
-  if (handle) {
-    handle = null
-    $('sync').textContent = 'Start Excel sync'
-    $('syncInfo').textContent = 'Sync stopped.'
+  if ($('sync').textContent === 'Stop Excel sync') {
+    await stopExcel()
     return
   }
   if (!window.showSaveFilePicker) return alert('Use Export Excel in this browser.')
@@ -668,24 +553,13 @@ $('sync').onclick = async () => {
     })
     const current = await f.getFile()
     if (current.size) return alert('Choose a new empty file. Existing workbooks are protected.')
-    handle = f
-    lastModified = current.lastModified
-    $('sync').textContent = 'Stop Excel sync'
-    sync()
+    await connectExcel(f, null)
   } catch (err) {
     if (err.name !== 'AbortError') notice('Use Export Excel. ' + err.message)
   }
 }
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && Object.keys(changes).some((k) => k.startsWith('log:'))) sync()
-})
-async function digest(bytes) {
-  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (x) =>
-    x.toString(16).padStart(2, '0'),
-  ).join('')
-}
 $('resumeSync').onclick = async () => {
-  if (handle) return alert('Stop the current sync first.')
+  if ($('sync').textContent === 'Stop Excel sync') return alert('Stop the current sync first.')
   try {
     const [f] = await window.showOpenFilePicker({
       multiple: false,
@@ -703,10 +577,7 @@ $('resumeSync').onclick = async () => {
       (await digest(await original.arrayBuffer())) !== (await db.get('workbookHash')).workbookHash
     )
       return alert('This is not the last unchanged synced file. Start a new file to avoid losing edits.')
-    handle = f
-    lastModified = original.lastModified
-    $('sync').textContent = 'Stop Excel sync'
-    sync()
+    await connectExcel(f, await digest(await original.arrayBuffer()))
   } catch (e) {
     if (e.name !== 'AbortError') notice('Could not resume. Use Start Excel sync or Export Excel.')
   }
@@ -719,7 +590,7 @@ function updateClock() {
     next !== displayedDay ||
     (data.checked && !freshScan(data) && shownJobs.length && mode === 'open')
   ) {
-    if (next !== displayedDay && handle) sync()
+    if (next !== displayedDay && data.excelEnabled) syncExcel()
     displayedDay = next
     render()
   }

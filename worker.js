@@ -4,7 +4,7 @@ function serialize(fn) {
   chain = result.catch(() => {})
   return result
 }
-importScripts('core.js', 'inbox.js')
+importScripts('core.js', 'inbox.js', 'exceljs.min.js', 'excel.js')
 let pending
 async function boardJobs(site, slug, company) {
   const lev = site === 'lever'

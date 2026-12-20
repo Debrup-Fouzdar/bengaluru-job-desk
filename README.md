@@ -27,7 +27,7 @@ Imagine finding a frontend internship on LinkedIn and the same role on an employ
 | Greenhouse and Lever | Scans 57 configured public boards. Fills supported forms and can submit a selected batch. | Review eligibility, approve the batch and answer missing questions. |
 | LinkedIn, Naukri and Wellfound | Separates saved jobs, matched email alerts and application progress by portal. | Save in the popup before applying on a portal. The same tab can detect a new success message. Gmail checks and manual confirmation are fallbacks. |
 | Gmail | Prepares an editable email with the role, company and profile. Can send the current PDF after confirmation. | Verify recipient, message and attachment. |
-| Excel | Exports the application history and can update a dedicated workbook while the dashboard stays open. | Choose a file and resume sync after reopening. |
+| Excel | Exports the application history and can update a dedicated workbook even with the dashboard closed. | Choose an empty file once. Resume if Chrome loses write access. |
 
 ## A fresh list every day
 
