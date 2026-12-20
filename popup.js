@@ -42,6 +42,8 @@ async function init() {
       log = 'log:' + id
     const importButton = $('importJobs')
     importButton.hidden = false
+    const selectedOnly = portal === 'LinkedIn' && url.pathname.startsWith('/jobs/search-results')
+    if (selectedOnly) importButton.textContent = 'Import selected LinkedIn job'
     importButton.onclick = async () => {
       importButton.disabled = true
       try {
@@ -76,7 +78,11 @@ async function init() {
             ' new · ' +
             count +
             ' matches before date and hybrid filters. ' +
-            (count < 10 ? 'Load more results and import again.' : 'Open Job Desk to review.')
+            (selectedOnly
+              ? 'Select another job on LinkedIn, wait for its details and import again.'
+              : count < 10
+                ? 'Load more results and import again.'
+                : 'Open Job Desk to review.')
           : 'No readable Bengaluru cards. Open a search results page, scroll through jobs and try again. You can also track one job manually.'
       } catch {
         $('msg').textContent =
@@ -87,8 +93,9 @@ async function init() {
     }
     const existing = (await db.get(log))[log]
     $('role').textContent = portal + ' · Manual application'
-    $('hint').textContent =
-      'Save before applying to watch for a new success message on this page. Check the portal if you leave this tab.'
+    $('hint').textContent = selectedOnly
+      ? 'This LinkedIn layout shows a direct link for the selected job. Wait for the job details to load before importing.'
+      : 'Save before applying to watch for a new success message on this page. Check the portal if you leave this tab.'
     if (!(
       (/\/jobs\/view\//.test(id) && portal === 'LinkedIn') ||
       (portal === 'Naukri' && /\/job-listings-/i.test(url.pathname)) ||

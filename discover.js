@@ -113,13 +113,22 @@ function portalAddress(name, p) {
         ...($('work').value ? { f_WT: '3' } : {}),
       })
     )
-  if (name === 'Naukri')
+  if (name === 'Naukri') {
+    // Campus uses explicit keyword, location and product flags for direct page loads.
+    const internship = p.kind === 'internships'
+    const base = normalized(role).replace(/\s+intern(ship)?$/, '') || 'software developer'
+    const query = base + (internship ? ' internship' : '')
+    const slug = query.replaceAll(' ', '-')
     return (
       'https://www.naukri.com/' +
-      normalized(keyword).replaceAll(' ', '-') +
-      '-jobs-in-bangalore?experience=0&sort=date' +
-      ($('age').value ? '&jobAge=' + Number($('age').value) / 24 : '')
+      slug +
+      '-jobs-in-bangalore?k=' +
+      encodeURIComponent(query) +
+      '&l=bangalore&experience=0&qproductJobSource=2' +
+      (internship ? '&qinternshipFlag=true' : '') +
+      '&naukriCampus=true'
     )
+  }
   return portals[name]
 }
 function portalColumns() {
@@ -205,7 +214,10 @@ function portalColumns() {
           if (confirm('Confirm submission to ' + j.company + '?')) record(j, 'Confirmed')
         })
     }
-    link(col, 'Find more on ' + name + ' ↗', portalAddress(name, p)).className = 'more'
+    if (name === 'Naukri' && (!p.kind || p.kind === 'both')) {
+      link(col, 'Search internships ↗', portalAddress(name, { ...p, kind: 'internships' })).className =
+        'more'
+    } else link(col, 'Find more on ' + name + ' ↗', portalAddress(name, p)).className = 'more'
   }
   return displayed
 }

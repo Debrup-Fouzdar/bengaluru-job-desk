@@ -3,7 +3,7 @@ const $ = (id) => document.getElementById(id),
 const portals = {
   LinkedIn:
     'https://www.linkedin.com/jobs/search/?keywords=Software%20Engineer&location=Bengaluru%2C%20Karnataka%2C%20India&f_E=1%2C2',
-  Naukri: 'https://www.naukri.com/software-developer-jobs-in-bangalore?experience=0',
+  Naukri: 'https://www.naukri.com/',
   Wellfound: 'https://wellfound.com/location/bangalore',
 }
 const defaults = {

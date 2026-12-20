@@ -9,7 +9,10 @@ function readCards(source) {
   }[source]
   const clean = (s) => (s || '').replace(/\s+/g, ' ').trim()
   const visible = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'
-  const read = (root, selector) => clean([...root.querySelectorAll(selector)].find(visible)?.innerText)
+  const read = (root, selector) =>
+    clean(
+      [...root.querySelectorAll(selector)].find((el) => visible(el) && clean(el.innerText))?.innerText,
+    )
   const seen = new Map()
   for (const a of document.querySelectorAll('a[href]')) {
     if (!visible(a)) continue
@@ -32,47 +35,33 @@ function readCards(source) {
     const title =
       read(a, 'strong,[aria-hidden="true"]') || clean(a.innerText.split('\n')[0]) || clean(a.title)
     if (!title || title.length > 150 || /^(apply|view job|save|more|details)$/i.test(title)) continue
-    let card =
-      a.closest(
-        '.job-card-container,.base-card,.srp-jobtuple-wrapper,.jobTuple,article,[data-job-id],[data-job-id-ref],li',
-      ) || a.parentElement
-    for (let i = 0; card && i < 7; i++, card = card.parentElement) {
-      if (card === document.body || card.innerText.length > 4500) break
+    // Start at the link so the selected LinkedIn detail pane can be read without a list item.
+    let card = a.parentElement
+    let singleRow = null
+    for (let i = 0; card && i < 10; i++, card = card.parentElement) {
+      if (card === document.body || card.innerText.length > 6000) break
       const links = [...card.querySelectorAll('a[href]')].filter((e) => path.test(e.pathname))
-      if (links.some((e) => e.pathname !== u.pathname) && source !== 'Wellfound') break
-      const text = card.innerText
+      const grouped = links.some((e) => e.pathname !== u.pathname)
+      if (grouped && source !== 'Wellfound') break
+      if (!grouped) singleRow = card
+      // A Wellfound employer can have several roles. Take the company from the group
+      // and only that role's location, seniority and age from its own row.
+      const detail = grouped ? singleRow : card
+      if (!detail) break
+      const text = detail.innerText
       if (!/\b(bengaluru|bangalore)\b/i.test(text)) continue
+      const companies = new Set(
+        [...card.querySelectorAll('a[href*="/company/"]')].map((e) => e.pathname),
+      )
+      if (companies.size > 1) break
       const company = read(
         card,
         '.artdeco-entity-lockup__subtitle,.job-card-container__primary-description,.base-search-card__subtitle,.comp-name,.companyInfo a,.company-name,a[href*="/company/"],a[href*="/companies/"],[data-testid="company-name"],[class*="companyName"]',
       )
       if (!company || company === title || company.length > 120) continue
-      if (links.some((e) => e.pathname !== u.pathname)) {
-        const group = [...card.querySelectorAll('a[href*="/company/"]')].map((e) => e.pathname)
-        if (new Set(group).size !== 1) break
-        const item = a.closest('li, [data-job-id]') || a.parentElement
-        if (
-          item &&
-          item.querySelectorAll('a[href*="/jobs/"]').length <= 1 &&
-          /bengaluru|bangalore/i.test(item.innerText)
-        ) {
-          seen.set(url, {
-            url,
-            title,
-            company,
-            loc: clean(item.innerText.split('\n').find((l) => /bengaluru|bangalore/i.test(l))).slice(
-              0,
-              160,
-            ),
-            time: item.querySelector('time')?.dateTime,
-            text: item.innerText.slice(0, 2000),
-          })
-        }
-        break
-      }
       const loc =
         read(
-          card,
+          detail,
           '.job-search-card__location,.job-card-container__metadata-wrapper,.artdeco-entity-lockup__caption,.locWdth,.location,[data-testid="location"],[class*="location"]',
         ) ||
         text
@@ -81,7 +70,7 @@ function readCards(source) {
             (l) => /\b(bengaluru|bangalore)\b/i.test(l) && !l.includes(company) && !l.includes(title),
           )
       if (!loc || loc.length > 200 || !/\b(bengaluru|bangalore)\b/i.test(loc)) continue
-      const time = card.querySelector('time[datetime]')?.getAttribute('datetime')
+      const time = detail.querySelector('time[datetime]')?.getAttribute('datetime')
       seen.set(url, { url, title, company, loc: clean(loc), time, text: text.slice(0, 2300) })
       break
     }
@@ -99,7 +88,9 @@ function parseCard(row, source, now = Date.now()) {
     )
   )
     return
-  const exp = text.match(/\b(\d+)\s*(?:[-–]\s*\d+|\+)?\s*(?:yrs?|years?)\b/i)
+  const exp = text
+    .replace(/\b\d+\s*(?:yrs?|years?)\s+ago\b/gi, '')
+    .match(/\b(\d+)\s*(?:[-–]\s*\d+|\+)?\s*(?:yrs?|years?)\b/i)
   if (exp && +exp[1] > 1) return
   const junior = /\b(freshers?|entry.level|new grad|campus hire)\b/i.test(text) || (exp && +exp[1] <= 1)
   const job = parseJob(
@@ -107,7 +98,13 @@ function parseCard(row, source, now = Date.now()) {
       title,
       absolute_url: url,
       location: { name: loc },
-      categories: { commitment: junior ? 'fresher' : '' },
+      categories: {
+        commitment: /(?:^|\n)\s*internship\s*(?:\n|$)/i.test(text)
+          ? 'Internship'
+          : junior
+            ? 'fresher'
+            : '',
+      },
     },
     company,
     'portal',
