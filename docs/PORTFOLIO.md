@@ -10,7 +10,7 @@
 
 ## Project summary
 
-Built a Manifest V3 Chrome extension that matches early-career roles across 25 configured employer feeds using local PDF extraction, salary filters and cross-source duplicate detection. Implemented a user-approved form queue with missing-answer prompts, receipt tracking and Excel export.
+Built a Manifest V3 Chrome extension that matches early-career roles across 57 configured employer feeds using local PDF extraction, salary filters and cross-source duplicate detection. Implemented a user-approved form queue with missing-answer prompts, receipt tracking and Excel export.
 
 ## Interview prompts
 

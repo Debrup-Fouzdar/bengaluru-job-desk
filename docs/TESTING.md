@@ -16,9 +16,12 @@ Use Python 3 in a disposable virtual environment.
 python -m pip install playwright
 python -m playwright install chromium
 python docs/smoke.py
+python docs/portal_test.py
 ~~~
 
 Set CHROMIUM to an existing Chromium executable to use that browser. The script loads the dashboard as a local page, mocks Chrome APIs and Gmail, and intercepts the example employer URL. It checks the theme, profile, replacement PDF, workbook export, attachment content, manual and automatic form behavior, verification and an unanswered start-date field. No credentials are needed.
+
+The portal test intercepts all search page requests with synthetic cards. It exercises three portal parsers, four groups of ten, rejection of closed or out-of-city jobs, and replacement of an applied listing from the remaining results. Live page layouts may differ.
 
 ## Before relying on a release
 

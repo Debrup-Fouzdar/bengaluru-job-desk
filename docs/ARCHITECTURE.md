@@ -23,6 +23,7 @@ flowchart TD
 
 | Files | Responsibility |
 | --- | --- |
+| portal.js, popup.js | Read visible search cards on request, check the portal domain and keep a bounded local list per portal. |
 | core.js, discover.js | Normalize listing links, rank role families, filter pay, render portal columns. |
 | worker.js, inbox.js | Fetch boards, schedule optional checks, match receipts and serialize application events. |
 | desk.js, queue.js | Manage local records, export sheets and run a reviewed batch sequentially. |
