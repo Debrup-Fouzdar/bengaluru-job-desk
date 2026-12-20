@@ -100,16 +100,22 @@ function portalAddress(name, p) {
   const role =
     (p.mode === 'resume' ? suggested(p.tags || [])[0] : (p.roles || '').split(',')[0])?.trim() ||
     'Software Developer'
-  const keyword = role + (p.kind === 'internships' ? ' Intern' : '')
+  const internship = p.kind === 'internships' || (p.kind !== 'jobs' && !Number(p.experience))
+  const baseRole = role.replace(/\s+(intern(ship)?|fresher)$/i, '')
+  const keyword = [
+    baseRole,
+    internship ? 'Intern' : Number(p.experience) ? 'Junior' : 'Fresher',
+    'Bengaluru',
+  ].join(' ')
   if (name === 'LinkedIn')
     return (
-      'https://www.linkedin.com/jobs/search/?' +
+      'https://www.linkedin.com/jobs/search-results/?' +
       new URLSearchParams({
         keywords: keyword,
         sortBy: 'DD',
         ...($('age').value ? { f_TPR: 'r' + Number($('age').value) * 3600 } : {}),
         location: 'Bengaluru, Karnataka, India',
-        f_E: p.kind === 'internships' ? '1' : p.kind === 'jobs' ? '2' : '1,2',
+        f_E: internship ? '1' : '2',
         ...($('work').value ? { f_WT: '3' } : {}),
       })
     )
@@ -139,11 +145,28 @@ function portalAddress(name, p) {
       [/machine learning/i, 'machine-learning-engineer'],
       [/software engineer/i, 'software-engineer'],
     ].find(([pattern]) => pattern.test(role))?.[1]
-    if (slug) return 'https://wellfound.com/role/l/' + slug + '/bangalore'
+    return 'https://wellfound.com/role/l/' + (slug || 'software-engineer') + '/bangalore#jobdesk-filter'
   }
   return portals[name]
 }
+const activePortalIds = new Set()
+let previousOnly = false
+function nextPortalBatch() {
+  activePortalIds.clear()
+  previousOnly = false
+}
+$('freshPortals').onclick = async () => {
+  nextPortalBatch()
+  await render()
+}
+$('previousPortals').onclick = () => {
+  previousOnly = !previousOnly
+  draw()
+}
 function portalColumns() {
+  const pendingSeen = {}
+  $('previousPortals').textContent = previousOnly ? 'Back to new jobs' : 'Previously shown'
+
   const displayed = []
   $('stats').replaceChildren()
   for (const name of ['LinkedIn', 'Naukri', 'Wellfound']) {
@@ -156,14 +179,30 @@ function portalColumns() {
     top.className = 'portalTop'
     link(top, name + ' ↗', portalAddress(name, p))
     el('b', today.length + ' / 10 applied', top)
+    if (name === 'LinkedIn' && (!p.kind || p.kind === 'both')) {
+      link(col, 'Internships ↗', portalAddress(name, { ...p, kind: 'internships' }))
+      link(col, 'Entry-level jobs ↗', portalAddress(name, { ...p, kind: 'jobs' }))
+    }
     if (name === 'Wellfound')
       el(
         'small',
-        'On Wellfound, click the extension → Filter & import. Limit: ' +
+        'Job Desk filters loaded roles. Click the extension to import. Experience: ' +
           (p.experience || 0) +
-          ' yr. Reimport older cards.',
+          ' yr.',
         col,
       )
+    if (
+      name === 'Wellfound' &&
+      chrome.runtime?.getManifest &&
+      !chrome.runtime.getManifest().content_scripts?.some((c) => c.js.includes('wellfound.js'))
+    ) {
+      el(
+        'small',
+        'Your old manifest needs the Wellfound filter. Replace manifest.json with the file below and reload.',
+        col,
+      )
+      button(col, 'Download updated manifest', downloadManifest)
+    }
     const saved = all.filter((j) => j.status === 'Saved' && !blocked(j, logs))
     const applied = all
       .filter(applicationDate)
@@ -172,9 +211,18 @@ function portalColumns() {
       ...(data['cards:' + name] || []),
       ...(data.alerts || []).filter((j) => j.source === name),
     ]
-    const eligible = portalPicks(pool, logs, p, $('age').value, $('work').value)
+    const eligible = portalPicks(pool, logs, p, $('age').value, $('work').value).filter((job) => {
+      if (displayed.some((other) => matchJob(job, other))) return false
+      if (previousOnly) return wasShown(job, data) && !activePortalIds.has(job.id)
+      return activePortalIds.has(job.id) || !wasShown(job, data)
+    })
     const alerts = eligible.slice(0, 10)
     displayed.push(...alerts)
+    if (!previousOnly)
+      for (const job of alerts) {
+        activePortalIds.add(job.id)
+        for (const k of portalKeys(job)) if (!data[k]) pendingSeen[k] = true
+      }
     el(
       'small',
       alerts.length +
@@ -240,6 +288,10 @@ function portalColumns() {
       link(col, 'Search internships ↗', portalAddress(name, { ...p, kind: 'internships' })).className =
         'more'
     } else link(col, 'Find more on ' + name + ' ↗', portalAddress(name, p)).className = 'more'
+  }
+  if (Object.keys(pendingSeen).length) {
+    Object.assign(data, pendingSeen)
+    db.set(pendingSeen).catch(() => notice('Could not save seen jobs. Check Chrome storage.'))
   }
   return displayed
 }
@@ -312,4 +364,22 @@ function dashboardMetrics(matches) {
     el('small', label, tile)
     el('strong', String(count).padStart(2, '0'), tile)
   }
+}
+
+// Carry over local Gmail settings without sending them anywhere.
+function downloadManifest() {
+  const manifest = chrome.runtime.getManifest()
+  manifest.version = '2.1.5'
+  manifest.content_scripts ??= []
+  manifest.content_scripts.push({
+    matches: ['https://wellfound.com/role/l/*/bangalore*'],
+    js: ['core.js', 'portal.js', 'wellfound.js'],
+  })
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(
+    new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' }),
+  )
+  link.download = 'manifest.json'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }

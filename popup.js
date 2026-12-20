@@ -42,7 +42,7 @@ async function init() {
       log = 'log:' + id
     const importButton = $('importJobs')
     importButton.hidden = false
-    const selectedOnly = portal === 'LinkedIn' && url.pathname.startsWith('/jobs/search-results')
+    const linkedSearch = portal === 'LinkedIn' && url.pathname.startsWith('/jobs/search')
     const filterPage = portal === 'Wellfound' && !/^\/jobs\/\d/.test(url.pathname)
     if (filterPage) importButton.textContent = 'Filter & import Wellfound jobs'
     const applyFilter = (allowed) =>
@@ -51,11 +51,19 @@ async function init() {
         func: filterWellfound,
         args: [allowed],
       })
-    if (selectedOnly) importButton.textContent = 'Import selected LinkedIn job'
+    if (linkedSearch) importButton.textContent = 'Import visible LinkedIn jobs'
     importButton.onclick = async () => {
       importButton.disabled = true
       try {
         if (filterPage) await applyFilter(null)
+        const hideRepeats = (urls) =>
+          chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            func: hideSeenRows,
+            args: [portal, urls],
+          })
+        const isList = linkedSearch || (portal === 'Naukri' && !url.pathname.includes('/job-listings-'))
+        if (isList) await hideRepeats([])
         const [{ result: cards }] = await chrome.scripting.executeScript({
           target: { tabId: tab.id },
           func: readCards,
@@ -79,9 +87,18 @@ async function init() {
           if (!merged.has(j.id)) added++
           merged.set(j.id, j)
         }
+        if (isList) {
+          const repeats = cards.filter((c) => {
+            const job = { ...c, id: key(c.url) }
+            return wasShown(job, state) || history.some((other) => matchJob(job, other))
+          })
+          if (repeats.length) await hideRepeats(repeats.map((c) => c.url))
+        }
         const list = [...merged.values()].sort((a, b) => b.imported - a.imported).slice(0, 120)
         await db.set({ [cache]: list })
-        const picks = portalPicks(list, history, state.prefs, 0, false)
+        const picks = portalPicks(list, history, state.prefs, 0, false).filter(
+          (job) => !wasShown(job, state),
+        )
         const count = picks.length
         if (filterPage && cards.length) await applyFilter(picks.map((j) => new URL(j.url).pathname))
         $('msg').textContent = cards.length
@@ -89,8 +106,8 @@ async function init() {
             ' new · ' +
             count +
             ' matches before date and hybrid filters. ' +
-            (selectedOnly
-              ? 'Select another job on LinkedIn, wait for its details and import again.'
+            (linkedSearch
+              ? 'Scroll the results and import more. Open a match directly from Job Desk.'
               : count < 10
                 ? 'Load more results and import again.'
                 : 'Open Job Desk to review.')
@@ -104,8 +121,8 @@ async function init() {
     }
     const existing = (await db.get(log))[log]
     $('role').textContent = portal + ' · Manual application'
-    $('hint').textContent = selectedOnly
-      ? 'This LinkedIn layout shows a direct link for the selected job. Wait for the job details to load before importing.'
+    $('hint').textContent = linkedSearch
+      ? 'Import the left-hand list even if the detail pane failed. Select a working listing to track it.'
       : 'Save before applying to watch for a new success message on this page. Check the portal if you leave this tab.'
     if (!(
       (/\/jobs\/view\//.test(id) && portal === 'LinkedIn') ||

@@ -1,1 +1,6 @@
-Open docs/SETUP.md for installation and updates. To keep Gmail connected, preserve your configured 1.2, 2.0, 2.1.0, 2.1.1, 2.1.2 or 2.1.3 manifest, change the version to 2.1.4 and replace the other files in the same folder. Reload in chrome://extensions. Do not uninstall.
+Job Desk 2.1.5
+First install: follow docs/SETUP.md.
+Upgrade: copy into the SAME folder and reload in chrome://extensions. Do not uninstall.
+If Gmail is configured, keep your old manifest.json for the first reload.
+In Job Desk under Wellfound click Download updated manifest. Replace your installed manifest.json with this download, then reload again.
+The new manifest enables filtering on Wellfound role searches. Keep your personal manifest private.

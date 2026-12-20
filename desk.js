@@ -4,7 +4,7 @@ const portals = {
   LinkedIn:
     'https://www.linkedin.com/jobs/search/?keywords=Software%20Engineer&location=Bengaluru%2C%20Karnataka%2C%20India&f_E=1%2C2',
   Naukri: 'https://www.naukri.com/',
-  Wellfound: 'https://wellfound.com/location/bangalore',
+  Wellfound: 'https://wellfound.com/role/l/software-engineer/bangalore#jobdesk-filter',
 }
 const defaults = {
   first: '',
@@ -356,6 +356,7 @@ $('scan').onclick = async () => {
   b.disabled = true
   b.textContent = 'Searching…'
   try {
+    nextPortalBatch()
     await chrome.runtime.sendMessage('scan')
     await render()
   } finally {
@@ -384,7 +385,16 @@ $('csv').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
 chrome.storage.onChanged.addListener((c, area) => {
-  if (area === 'local') render()
+  if (area !== 'local' || (Object.keys(c).length && Object.keys(c).every((k) => k.startsWith('shown:'))))
+    return
+  for (const key of Object.keys(c)) {
+    if (key.startsWith('cards:')) {
+      previousOnly = false
+      const source = key.slice(6)
+      for (const job of data[key] || []) if (job.source === source) activePortalIds.delete(job.id)
+    }
+  }
+  render()
 })
 window.addEventListener('DOMContentLoaded', start)
 $('age').onchange = () => {

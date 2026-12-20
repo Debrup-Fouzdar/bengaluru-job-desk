@@ -1,4 +1,4 @@
-// Runs on the current tab only after the user chooses Import. No navigation or background access.
+// Read rendered cards only. The popup also injects this function without its outer scope.
 function readCards(source) {
   const domain = source.toLowerCase() + '.com'
   if (location.protocol !== 'https:' || location.hostname.replace(/^www\./, '') !== domain) return []
@@ -14,6 +14,41 @@ function readCards(source) {
       [...root.querySelectorAll(selector)].find((el) => visible(el) && clean(el.innerText))?.innerText,
     )
   const seen = new Map()
+  // LinkedIn search can render the entire list as buttons with only one detail link.
+  const rejected = new Set()
+  if (source === 'LinkedIn') {
+    const selected = new URL(location.href).searchParams.get('currentJobId')
+    if (
+      selected &&
+      /job id provided may not be valid|job posting has been removed/i.test(document.body.innerText)
+    )
+      rejected.add(selected)
+    for (const card of document.querySelectorAll(
+      '[role="button"][componentkey^="job-card-component-ref-"],[data-occludable-job-id],[data-job-id]',
+    )) {
+      if (!visible(card)) continue
+      const id =
+        card.getAttribute('componentkey')?.match(/^job-card-component-ref-(\d{6,})$/)?.[1] ||
+        card.getAttribute('data-occludable-job-id') ||
+        card.getAttribute('data-job-id')
+      if (!/^\d{6,}$/.test(id)) continue
+      const text = card.innerText
+      if (text.length > 2400) continue
+      const lines = text.split('\n').map(clean).filter(Boolean)
+      const cleanTitle = (t) => clean(t?.replace(/\s*\(Verified job\)\s*$/i, ''))
+      const title = cleanTitle(lines.shift())
+      while (lines.length && cleanTitle(lines[0]) === title) lines.shift()
+      const company = lines.shift()
+      const loc = lines.find((line) => /\b(bengaluru|bangalore)\b/i.test(line))
+      if (!title || !company || !loc || title.length > 150 || company.length > 120 || loc.length > 200)
+        continue
+      if (/^(?:applied|application sent|no longer accepting applications)\b/im.test(text))
+        rejected.add(id)
+      const url = 'https://www.linkedin.com/jobs/view/' + id
+      seen.set(url, { title, company, loc, url, text: rejected.has(id) ? 'Already applied' : text })
+      if (seen.size >= 100) break
+    }
+  }
   for (const a of document.querySelectorAll('a[href]')) {
     if (!visible(a)) continue
     let u
@@ -32,6 +67,10 @@ function readCards(source) {
     )
       continue
     const url = u.origin + u.pathname
+    if (source === 'LinkedIn') {
+      const id = u.pathname.match(/(\d{6,})\/?$/)?.[1]
+      if (rejected.has(id) || seen.has('https://www.linkedin.com/jobs/view/' + id)) continue
+    }
     const title =
       read(a, 'strong,[aria-hidden="true"]') || clean(a.innerText.split('\n')[0]) || clean(a.title)
     if (!title || title.length > 150 || /^(apply|view job|save|more|details)$/i.test(title)) continue
@@ -76,6 +115,12 @@ function readCards(source) {
     }
     if (seen.size >= 100) break
   }
+  if (source === 'LinkedIn')
+    for (const id of rejected) {
+      if (!/^\d{6,}$/.test(id)) continue
+      const url = 'https://www.linkedin.com/jobs/view/' + id
+      if (!seen.has(url)) seen.set(url, { url, title: '', company: '', loc: '', text: 'Expired' })
+    }
   return [...seen.values()]
 }
 function parseCard(row, source, now = Date.now()) {
@@ -135,6 +180,16 @@ function parseCard(row, source, now = Date.now()) {
       /(?:₹|INR|Rs\.?)?\s*(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s*(?:LPA|Lacs? P\.A|lakhs? per annum)\b/i,
     )
   if (pay && +pay[1] > 0 && +pay[2] >= +pay[1]) job.pay = [+pay[1] * 100000, +pay[2] * 100000]
+  const annual = text
+    .replaceAll(',', '')
+    .match(/(\d+(?:\.\d+)?)K\s*INR\/yr\s*[-–]\s*(\d+(?:\.\d+)?)(K|M)\s*INR\/yr/i)
+  if (annual)
+    job.pay = [
+      Number(annual[1]) * 1000,
+      Number(annual[2]) * (annual[3].toUpperCase() === 'M' ? 1000000 : 1000),
+    ]
+  const lakhs = text.match(/₹\s*(\d+(?:\.\d+)?)L\s*[-–]\s*₹?\s*(\d+(?:\.\d+)?)L\b/i)
+  if (lakhs) job.pay = [+lakhs[1] * 100000, +lakhs[2] * 100000]
   return {
     ...job,
     minMonths,
@@ -158,7 +213,7 @@ function portalPicks(rows, logs, prefs, hours, hybrid, now = Date.now()) {
   return picks
 }
 
-// Only runs on an explicit popup action. Keep the original display rules for undo and reimport.
+// Reversible display changes for a Job Desk search or an explicit popup action.
 function filterWellfound(allowed) {
   if (
     !/^https:\/\/(www\.)?wellfound\.com\/(location|role|jobs)(\/|$)/.test(location.href) ||
@@ -189,9 +244,32 @@ function filterWellfound(allowed) {
     }
   }
   if (!hidden.size) return
+  // Collapse an employer only when every one of its job rows is hidden.
+  for (const a of links) {
+    if (keep.has(a.pathname)) continue
+    for (let group = a.parentElement; group && group !== document.body; group = group.parentElement) {
+      const employers = new Set(
+        [...group.querySelectorAll('a[href*="/company/"]')].map((x) => x.pathname),
+      )
+      if (!employers.size) continue
+      if (
+        employers.size === 1 &&
+        !hidden.has(group) &&
+        !group.querySelector('nav,main,h1') &&
+        !links.some((x) => group.contains(x) && keep.has(x.pathname))
+      ) {
+        hidden.set(group, [group.style.display, group.style.getPropertyPriority('display')])
+        group.style.setProperty('display', 'none', 'important')
+      }
+      break
+    }
+  }
   const undo = document.createElement('button')
   undo.type = 'button'
-  undo.textContent = 'Job Desk · ' + hidden.size + ' hidden · Show all'
+  undo.textContent =
+    'Job Desk · ' +
+    new Set(links.filter((a) => keep.has(a.pathname)).map((a) => a.pathname)).size +
+    ' matching on this page · Show all'
   undo.style.cssText =
     'position:fixed;bottom:12px;left:12px;z-index:2147483647;padding:10px 14px;border-radius:12px;background:#102033;color:white;cursor:pointer'
   window.jobDeskUndo = () => {
@@ -199,6 +277,61 @@ function filterWellfound(allowed) {
     undo.remove()
     delete window.jobDeskUndo
   }
-  undo.onclick = window.jobDeskUndo
+  undo.onclick = () => {
+    window.jobDeskStop?.()
+    window.jobDeskUndo?.()
+  }
+  document.body.append(undo)
+}
+
+// Record only the IDs and normalized company/title pairs actually shown on the dashboard.
+function portalKeys(job) {
+  return [job.id, fingerprintJob(job)].filter(Boolean).map((v) => 'shown:' + v)
+}
+function wasShown(job, state) {
+  return portalKeys(job).some((k) => state[k] === true)
+}
+
+// On an explicit import, collapse only identifiable repeats. Never click portal controls.
+function hideSeenRows(source, urls) {
+  if (location.hostname.replace(/^www\./, '') !== source.toLowerCase() + '.com') return
+  window.undoJobDeskRepeats?.()
+  if (!urls.length) return
+  const repeated = new Set(urls.map((url) => new URL(url).pathname))
+  const rows = new Set()
+  if (source === 'LinkedIn') {
+    for (const item of document.querySelectorAll(
+      '[role="button"][componentkey^="job-card-component-ref-"],[data-occludable-job-id],[data-job-id]',
+    )) {
+      const id =
+        item.getAttribute('componentkey')?.match(/^job-card-component-ref-(\d+)$/)?.[1] ||
+        item.getAttribute('data-occludable-job-id') ||
+        item.getAttribute('data-job-id')
+      if (repeated.has('/jobs/view/' + id) && item.innerText.length < 2400) rows.add(item)
+    }
+  }
+  const selector = source === 'LinkedIn' ? 'a[href*="/jobs/view/"]' : 'a[href*="/job-listings-"]'
+  for (const a of document.querySelectorAll(selector)) {
+    if (!repeated.has(a.pathname)) continue
+    const row = a.closest('article,li,.srp-jobtuple-wrapper,.internship-tuple,.job-card-container')
+    if (row && [...row.querySelectorAll(selector)].every((b) => b.pathname === a.pathname)) rows.add(row)
+  }
+  if (!rows.size) return
+  const originals = [...rows].map((node) => [
+    node,
+    node.style.display,
+    node.style.getPropertyPriority('display'),
+  ])
+  for (const node of rows) node.style.setProperty('display', 'none', 'important')
+  const undo = document.createElement('button')
+  undo.textContent = 'Job Desk · Show hidden repeats'
+  undo.style.cssText =
+    'position:fixed;bottom:12px;left:12px;z-index:2147483647;padding:10px 14px;border-radius:12px;background:#102033;color:white;cursor:pointer'
+  window.undoJobDeskRepeats = () => {
+    for (const [node, value, priority] of originals) node.style.setProperty('display', value, priority)
+    undo.remove()
+    delete window.undoJobDeskRepeats
+  }
+  undo.onclick = window.undoJobDeskRepeats
   document.body.append(undo)
 }

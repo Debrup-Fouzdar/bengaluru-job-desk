@@ -16,7 +16,9 @@ Choose roles or let a local PDF reader suggest them. Filter Bengaluru jobs and i
 2. **Other sites · Autofill** shows 10 matching employer forms at a time. Click **Find openings**, then **Show 10 more** if available. These jobs come from public employer feeds.
 3. Save a listing or mark it applied to bring the next match into view. The count of available jobs is separate from today's application goal.
 
-The portal importer reads rendered cards only when you click it. It skips cards it cannot identify. A portal may change its layout. You can always track an individual listing or use optional email alerts. [Import troubleshooting](docs/SETUP.md#portal-results)
+**Show new jobs** skips listings already shown across portals. **Previously shown** lets you revisit recent cached matches. Save promising jobs before moving on.
+
+On Wellfound, Job Desk filters rendered roles on Bengaluru search pages it opens. Click the extension to import. On LinkedIn and Naukri the importer reads visible cards when you click it. It skips cards it cannot identify. A portal may change its layout. You can always track an individual listing or use optional email alerts. [Import troubleshooting](docs/SETUP.md#portal-results)
 
 ## What happens when you apply?
 
