@@ -63,6 +63,33 @@ with sync_playwright() as w:
         storage[key]=popup.evaluate("k=>window.data[k]",key)
         assert [j['title'] for j in storage[key]]==expected,(name,popup.inner_text('#msg'),errors)
         print(name, 'popup import passed')
+    portal.goto("https://www.linkedin.com/jobs/search-results/?currentJobId=88888888")
+    portal.set_content("""<div>Unable to load the page. Job id provided may not be valid or the job posting has been removed.</div>
+    <div role="button" componentkey="job-card-component-ref-88888888">Backend Intern<br>Removed<br>Bengaluru</div>
+    <div role="button" componentkey="job-card-component-ref-99999999">Software Engineer Intern (Verified job)<br>Software Engineer Intern<br>New Labs<br>Bengaluru (Hybrid)<br>300K INR/yr - 600K INR/yr<br>1 day ago</div>
+    <div role="button" componentkey="job-card-component-ref-77777777">Frontend Intern<br>Old Labs<br>Bengaluru<br>Applied</div>""")
+    for script in ['core.js','portal.js']:
+        portal.add_script_tag(path=str(root/script))
+    found=portal.evaluate("readCards('LinkedIn').map(c=>parseCard(c,'LinkedIn')).filter(Boolean)")
+    assert len(found)==1 and found[0]['company']=='New Labs' and found[0]['pay']==[300000,600000],found
+    portal.evaluate("url=>hideSeenRows('LinkedIn',[url])",found[0]['url'])
+    assert not portal.get_by_text('New Labs').is_visible()
+    portal.get_by_text('Show hidden repeats').click()
+    assert portal.locator('[componentkey$="99999999"]').is_visible()
+    print("LinkedIn button cards survive a failed detail pane")
+    portal.goto("https://wellfound.com/role/l/software-engineer/bangalore#jobdesk-filter")
+    portal.set_content(cases[-1][2])
+    portal.evaluate("()=>{window.chrome??={};chrome.storage={local:{getKeys:async()=>[],get:async()=>({})}}}")
+    for script in ['core.js','portal.js','wellfound.js']:
+        portal.add_script_tag(path=str(root/script))
+    portal.get_by_text('Show all').wait_for()
+    assert not portal.get_by_text('Senior Engineer').is_visible()
+    assert portal.get_by_text('Java Developer').is_visible()
+    portal.evaluate("""()=>document.body.insertAdjacentHTML('beforeend','<section><a href="/company/demo">Demo</a><div><a href="/jobs/555555-frontend">Frontend Developer</a><div>Bengaluru</div><div>1 year of exp</div></div></section>')""")
+    portal.get_by_text('Frontend Developer').wait_for(state='hidden')
+    portal.get_by_text('Show all').click()
+    assert portal.get_by_text('Senior Engineer').is_visible()
+    print('Wellfound automatic filter, late results and undo passed')
     desk.add_init_script("""window.chrome??={};window.data={};chrome.runtime={id:'test'};
         chrome.storage={local:{get:async()=>window.data,set:async x=>Object.assign(window.data,x)},onChanged:{addListener:()=>{}}}""")
     desk.goto((root/'desk.html').as_uri())
@@ -83,6 +110,9 @@ with sync_playwright() as w:
     desk.evaluate("document.querySelector('#prefs').requestSubmit()")
     desk.wait_for_function("()=>window.data.prefs?.experience==='1'")
     assert rows.count()==1
+    assert 'software-engineer/bangalore#jobdesk-filter' in desk.evaluate("portalAddress('Wellfound',{})")
+    assert 'Software+Developer+Intern+Bengaluru' in desk.evaluate("portalAddress('LinkedIn',{})")
+    assert 'Fresher' in desk.evaluate("portalAddress('LinkedIn',{kind:'jobs'})")
     assert not errors,errors
     print('Three dashboard columns and Naukri routing passed')
     browser.close()

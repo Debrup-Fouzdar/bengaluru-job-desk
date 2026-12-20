@@ -53,5 +53,19 @@ with sync_playwright() as pw:
         page.wait_for_function("s=>!document.querySelector('[data-portal='+s+'] > .portalRows').innerText.includes('Labs 0')",arg=source,timeout=2500)
         assert column.locator(".portalJob").count()==10
         assert "Labs 10" in column.inner_text()
+    page.click('#freshPortals')
+    page.wait_for_function("()=>document.querySelectorAll('#stats section > .portalRows .portalJob').length===3")
+    for source in ("LinkedIn","Naukri","Wellfound"):
+        column=page.locator(f'[data-portal="{source}"] > .portalRows')
+        assert 'Labs 11' in column.inner_text() and 'Labs 10' not in column.inner_text()
+    page.click('#freshPortals')
+    page.wait_for_function("()=>!document.querySelectorAll('#stats section > .portalRows .portalJob').length")
+    page.click('#previousPortals')
+    assert page.locator('#stats section > .portalRows .portalJob').count()==30
+    page.click('#previousPortals')
+    page.evaluate('''async()=>{const copy={...(await chrome.storage.local.get(null))['cards:LinkedIn'][5],source:'Wellfound',id:'new-id',entrySignal:true}
+       await chrome.storage.local.set({'cards:Wellfound':[copy]})}''')
+    assert page.locator('#stats section > .portalRows .portalJob').count()==0
+    print('New batches, previous results and cross-portal duplicates passed')
     browser.close()
     print("Three imports, four sets of ten, application exclusions and backfill passed")
