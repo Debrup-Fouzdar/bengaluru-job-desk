@@ -1,28 +1,238 @@
-<!doctype html><meta charset="utf-8"><title>Bengaluru · Job desk</title><link rel="stylesheet" href="style.css"><script src="theme.js"></script>
-<header><div><b>BENGALURU / 2027</b><h1>Job desk</h1></div><button id="theme">Light mode</button><button id="scan" class="go">Find openings</button></header>
-<section id="modes"><div class="row"><b>Application mode</b>
-<select id="method" aria-label="Application mode"><option value="manual">Manual · fill and review</option><option value="auto">Auto · selected forms</option></select>
-<small>Greenhouse &amp; Lever · Jobs and internships</small></div>
-<div id="batchControls" hidden><p>Check each posting first. Selected applications can submit automatically. Questions, verification and consent require manual review. Keep this tab open.</p>
-<div class="row"><button id="pick">Select eligible visible forms</button><button id="clearQueue">Clear</button><button class="go" id="run">Review &amp; apply</button><button id="stop">Stop queue</button></div></div>
-<div id="progress" role="status"></div></section><div id="stats"></div><p><small>Daily goals in IST · Click a portal to search, then add individual jobs below. Direct applications count separately.</small></p>
-<section><div class="row"><h2>My résumé</h2><button id="update" class="go">Update résumé</button><button id="view">Preview PDF</button><button id="remove">Remove PDF</button></div><small id="file"></small><input id="pdf" type="file" accept="application/pdf" hidden><p>New applications use this PDF. Replacing it stops the remaining queue. Update each portal profile separately.</p><div class="row"><a href="https://www.linkedin.com/jobs/application-settings/" target="_blank" rel="noreferrer">LinkedIn résumés ↗</a><a href="https://www.naukri.com/mnjuser/profile" target="_blank" rel="noreferrer">Naukri profile ↗</a><a href="https://wellfound.com/profile/edit" target="_blank" rel="noreferrer">Wellfound profile ↗</a></div></section>
-<details id="setup"><summary>Applicant details</summary>
-<form id="profile"><div class="grid" id="fields"></div><button class="go">Save locally</button> <button type="button" id="clear">Remove saved profile &amp; PDF</button></form>
-<p>Stored in this Chrome profile, unencrypted. Use a private device. Uploads only when you choose Fill or Apply. Some employers may save partial forms.</p></details>
-<details><summary>Track a job from LinkedIn, Naukri or Wellfound</summary><form id="manual"><div class="grid"><input required placeholder="Company" name="company"><input required placeholder="Role" name="title"><input required placeholder="Bengaluru · Hybrid" name="loc"><input required type="url" placeholder="Direct job URL" name="url"></div><button>Add to shortlist</button></form></details>
-<details><summary>How to apply &amp; answers to copy</summary><p>Pin Job desk via Chrome’s puzzle icon. Use Open &amp; autofill to share your saved details and PDF with a supported employer. Check the location, experience, graduation year and employer. On the employer’s Greenhouse or Lever application form, click the extension. Approve one submission or fill only. Review all other sites manually. Never pay application fees.</p><div class="row" id="answers"></div><p id="answer"></p></details>
-<details><summary>Gmail settings · send with saved PDF</summary>
-<p>For direct sending, save your applicant details, enable Gmail API in your own Google Cloud project and create a Chrome Extension OAuth client for ID <code id="extId"></code>. See README.md for setup. The extension requests send and email identity permissions only.</p>
-<div class="row"><input id="client" placeholder="Chrome OAuth client ID"><button id="localManifest">Download configured manifest</button><button id="connect">Connect Gmail</button></div>
-<small id="connection">Replace manifest.json in the installed folder and reload the extension before connecting. Keep the configured copy local.</small></details>
-<section><div class="row"><h2>Applications</h2><button id="newmail">New Gmail application</button><button id="excel">Export Excel</button><button id="sync">Start Excel sync</button><button id="resumeSync">Resume Excel sync</button></div>
-<small id="syncInfo">Optional · Keep this dashboard open. Resume with the last unchanged synced file after restarting.</small></section>
-<dialog id="compose"><form id="emailForm"><h2>Gmail application</h2><div class="grid">
-<label>Company<input name="company" required maxlength="100"></label><label>Role<input name="title" required maxlength="120"></label>
-<label>Location on posting<input name="loc" placeholder="Bengaluru or Bangalore" required></label><label>Recruiter email<input name="to" type="email" required></label></div>
-<label>Subject<input name="subject" required></label><label>Message<textarea name="body" rows="11" required></textarea></label>
-<p id="attach"></p><button class="go">Open Gmail draft</button> <button id="sendPdf">Send with PDF</button> <button type="button" id="resetText">Regenerate text</button> <button id="cancel" type="button">Cancel</button></form></dialog>
-<nav><select id="work" aria-label="Work arrangement"><option value="">All work modes</option><option value="hybrid">Hybrid only</option></select><button id="open">Matches</button><button id="saved">Shortlist</button><button id="past">Applications</button><input id="q" placeholder="Filter roles or companies"><button id="csv">Export CSV</button></nav>
-<small id="info"></small><p id="notice" role="status"></p><div id="list"></div>
-<script src="core.js"></script><script src="exceljs.min.js"></script><script src="desk.js"></script><script src="queue.js"></script><script src="gmail.js"></script>
+<!doctype html><meta charset="utf-8" /><title>Bengaluru · Job desk</title
+><link rel="stylesheet" href="style.css" />
+<script src="theme.js"></script>
+<header class="mast">
+  <div class="brand">
+    <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true">
+      <rect width="40" height="40" rx="11" fill="#70e4c6" />
+      <path
+        d="M10 26L25 11M15 11H29V25M12 20L18 26L29 15"
+        stroke="#0a2330"
+        fill="none"
+        stroke-width="3.4"
+        stroke-linejoin="round"
+      /></svg
+    >Job Desk
+  </div>
+  <span class="city">Bengaluru</span><button id="settings">Profile &amp; résumé</button
+  ><button id="goTracker">Excel &amp; Gmail</button><button id="theme">Light mode</button>
+</header>
+<header class="hero">
+  <div>
+    <b>APPLICATION WORKSPACE</b>
+    <h1>Job search</h1>
+    <small id="brief"></small>
+  </div>
+  <button id="editPrefs">Preferences</button><button id="scan" class="go">Find openings ↗</button>
+</header>
+<div id="metrics"></div>
+<details id="searchBox">
+  <summary>What are you looking for?</summary>
+  <form id="prefs">
+    <div class="grid">
+      <label
+        >Match by<select name="mode">
+          <option value="roles">My roles</option>
+          <option value="resume">My résumé</option>
+        </select></label
+      >
+      <label
+        >Opportunity<select name="kind">
+          <option value="both">Jobs &amp; internships</option>
+          <option value="jobs">Jobs only</option>
+          <option value="internships">Internships only</option>
+        </select></label
+      >
+      <label class="wide"
+        >Roles, separated by commas<input name="roles" placeholder="Frontend, Java, QA · blank for all"
+      /></label>
+      <label
+        >Minimum ₹ LPA<input name="min" type="number" min="0" step="0.01" placeholder="Any"
+      /></label>
+      <label
+        >Maximum ₹ LPA<input name="max" type="number" min="0" step="0.01" placeholder="Any"
+      /></label>
+    </div>
+    <label class="inline"
+      ><input type="checkbox" name="hideUnknown" /> Hide jobs with undisclosed pay</label
+    >
+    <small
+      >Includes overlapping INR ranges. Monthly stipends are annualised. Salaries are often
+      undisclosed.</small
+    >
+    <p id="skills"></p>
+    <div class="row">
+      <button class="go">Save preferences</button
+      ><button type="button" id="readPdf">Read résumé locally</button
+      ><button type="button" id="resetPrefs">Reset</button><small id="prefResult" role="status"></small>
+    </div>
+  </form>
+</details>
+<header class="sourceHead">
+  <h2>Portal board</h2>
+  <button id="addJob">+ Track job</button><button id="mailSync">Enable Gmail checks</button
+  ><button id="mailOff" hidden>Turn off</button>
+</header>
+<small id="mailState"></small>
+<div id="stats"></div>
+<p>
+  <small>Daily goal per portal · 10 confirmed applications, counted in IST. Apply on each portal.</small>
+</p>
+<header class="sourceHead">
+  <h2>Employer listings</h2>
+  <small id="info"></small>
+</header>
+<section id="modes">
+  <div class="row">
+    <b>Application mode</b>
+    <select id="method" aria-label="Application mode">
+      <option value="manual">Manual · fill and review</option>
+      <option value="auto">Auto · selected forms</option>
+    </select>
+    <small>Greenhouse &amp; Lever · Jobs and internships</small>
+  </div>
+  <div id="batchControls" hidden>
+    <p>
+      Check each posting first. Selected applications can submit automatically. Questions, verification
+      and consent require manual review. Keep this tab open.
+    </p>
+    <div class="row">
+      <button id="pick">Select eligible visible forms</button><button id="clearQueue">Clear</button
+      ><button class="go" id="run">Review &amp; apply</button><button id="stop">Stop queue</button>
+    </div>
+  </div>
+  <div id="progress" role="status"></div>
+</section>
+<nav>
+  <select id="age" aria-label="Posting date">
+    <option value="">Newest first</option>
+    <option value="24">Last 24 hours</option>
+    <option value="72">Last 3 days</option>
+    <option value="168">Last 7 days</option>
+  </select>
+  <select id="work" aria-label="Work arrangement">
+    <option value="">All work modes</option>
+    <option value="hybrid">Hybrid only</option></select
+  ><button id="open">Matches</button><button id="saved">Shortlist</button
+  ><button id="past">Applications</button><input id="q" placeholder="Filter roles or companies" /><button
+    id="csv"
+  >
+    Export CSV
+  </button>
+</nav>
+<p id="notice" role="status"></p>
+<div id="list"></div>
+<section id="resumePanel">
+  <div class="row">
+    <h2>My résumé</h2>
+    <button id="update" class="go">Update résumé</button><button id="view">Preview PDF</button
+    ><button id="remove">Remove PDF</button>
+  </div>
+  <small id="file"></small><input id="pdf" type="file" accept="application/pdf" hidden />
+  <p>
+    New applications use this PDF. Replacing it stops the remaining queue. Update each portal profile
+    separately.
+  </p>
+  <div class="row">
+    <a href="https://www.linkedin.com/jobs/application-settings/" target="_blank" rel="noreferrer"
+      >LinkedIn résumés ↗</a
+    ><a href="https://www.naukri.com/mnjuser/profile" target="_blank" rel="noreferrer"
+      >Naukri profile ↗</a
+    ><a href="https://wellfound.com/profile/edit" target="_blank" rel="noreferrer"
+      >Wellfound profile ↗</a
+    >
+  </div>
+</section>
+<details id="setup">
+  <summary>Applicant details</summary>
+  <form id="profile">
+    <div class="grid" id="fields"></div>
+    <button class="go">Save locally</button>
+    <button type="button" id="clear">Remove saved profile &amp; PDF</button>
+  </form>
+  <p>
+    Stored in this Chrome profile, unencrypted. Use a private device. Uploads only when you choose Fill
+    or Apply. Some employers may save partial forms.
+  </p>
+</details>
+<details id="tracking">
+  <summary>Track a job from LinkedIn, Naukri or Wellfound</summary>
+  <form id="manual">
+    <div class="grid">
+      <input required placeholder="Company" name="company" /><input
+        required
+        placeholder="Role"
+        name="title"
+      /><input required placeholder="Bengaluru · Hybrid" name="loc" /><input
+        required
+        type="url"
+        placeholder="Direct job URL"
+        name="url"
+      />
+    </div>
+    <button>Add to shortlist</button>
+  </form>
+</details>
+<details>
+  <summary>How to apply &amp; answers to copy</summary>
+  <p>
+    Pin Job desk via Chrome’s puzzle icon. Use Open &amp; autofill to share your saved details and PDF
+    with a supported employer. Check the location, experience, graduation year and employer. On the
+    employer’s Greenhouse or Lever application form, click the extension. Approve one submission or fill
+    only. Review all other sites manually. Never pay application fees.
+  </p>
+  <div class="row" id="answers"></div>
+  <p id="answer"></p>
+</details>
+<details id="gmailSettings">
+  <summary>Gmail settings · send with saved PDF</summary>
+  <p>
+    For direct sending, save your applicant details, enable Gmail API in your own Google Cloud project
+    and create a Chrome Extension OAuth client for ID <code id="extId"></code>. See README.md for setup.
+    Sending uses email identity and send access. Optional portal checks separately request Gmail
+    read-only access.
+  </p>
+  <div class="row">
+    <input id="client" placeholder="Chrome OAuth client ID" /><button id="localManifest">
+      Download configured manifest</button
+    ><button id="connect">Connect Gmail</button>
+  </div>
+  <small id="connection"
+    >Replace manifest.json in the installed folder and reload the extension before connecting. Keep the
+    configured copy local.</small
+  >
+</details>
+<section id="tracker">
+  <div class="row">
+    <h2>Applications</h2>
+    <button id="newmail">New Gmail application</button><button id="excel">Export Excel</button
+    ><button id="sync">Start Excel sync</button><button id="resumeSync">Resume Excel sync</button>
+  </div>
+  <small id="syncInfo"
+    >Optional · Keep this dashboard open. Resume with the last unchanged synced file after
+    restarting.</small
+  >
+</section>
+<dialog id="compose">
+  <form id="emailForm">
+    <h2>Gmail application</h2>
+    <div class="grid">
+      <label>Company<input name="company" required maxlength="100" /></label
+      ><label>Role<input name="title" required maxlength="120" /></label>
+      <label>Location on posting<input name="loc" placeholder="Bengaluru or Bangalore" required /></label
+      ><label>Recruiter email<input name="to" type="email" required /></label>
+    </div>
+    <label>Subject<input name="subject" required /></label
+    ><label>Message<textarea name="body" rows="11" required></textarea></label>
+    <p id="attach"></p>
+    <button class="go">Open Gmail draft</button> <button id="sendPdf">Send with PDF</button>
+    <button type="button" id="resetText">Regenerate text</button>
+    <button id="cancel" type="button">Cancel</button>
+  </form>
+</dialog>
+<script src="core.js"></script>
+<script src="exceljs.min.js"></script>
+<script src="desk.js"></script>
+<script src="discover.js"></script>
+<script src="queue.js"></script>
+<script src="gmail.js"></script>

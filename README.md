@@ -1,46 +1,48 @@
 # Bengaluru Job Desk
 
-A local Chrome extension for finding Bengaluru internships and early-career jobs, preparing applications and keeping a searchable Excel tracker. Dark by default, with a light theme switch.
+**One place to find Bengaluru internships, apply and remember where you’ve already sent your résumé.**
 
-## Install or update
+Built by [Debrup Fouzdar](https://github.com/Debrup-Fouzdar) · Chrome Manifest V3 · JavaScript
 
-1. Download the source from GitHub using **Code → Download ZIP** and extract it.
-2. For a first install, enable Developer mode at `chrome://extensions`, select **Load unpacked** and choose the folder containing manifest.json.
-3. For an update, export a backup first. Replace files **in the same installed folder** and click Reload on the extension. Keep the same folder and Chrome profile to retain local records. Avoid uninstalling. Reconfigure local OAuth if the manifest changes.
-4. Pin Job desk. Save Applicant details, choose **Update résumé**, then **Preview PDF**. Use a PDF up to 4 MB. Replacing or removing it stops remaining queued applications. Check existing open forms separately.
-5. Select **Find openings**. The dashboard refreshes public employer feeds daily while Chrome is running. Check unavailable boards and deadlines manually. These are title and location matches, not verified eligibility.
+Choose roles or let a local PDF reader suggest them. Filter Bengaluru jobs and internships by pay and work mode, then track each application from shortlist to interview.
 
-## Applications
+[Installation](docs/SETUP.md) · [Architecture](docs/ARCHITECTURE.md) · [Run the tests](docs/TESTING.md) · [60-second demo](docs/PORTFOLIO.md)
 
-- **Manual** opens an employer form and fills common fields and a résumé. Verify before submitting. Opening the plain listing link does not autofill.
-- **Auto** lets you select individual direct forms or all eligible visible forms. Review the full list, including selections from other filters, then approve one batch. Keep the dashboard open. The queue tries one form at a time. Stop queue cancels remaining work. Already delivered data cannot be recalled.
-- Supported form hosts are Greenhouse and Lever. Use only where permitted. Complex questions, consent, verification, cross-site actions and incomplete uploads can block submission. The extension cannot guarantee detection of every question or restriction. Check **Shortlist** for skipped forms and **Applications** for uncertain receipts. Check for a real confirmation before retrying.
-- Use LinkedIn, Naukri and Wellfound directly. Their cards open portal searches. Use the pinned popup to track individual listings or enter a link manually. Each has a daily goal of ten. No portal scraping or automated portal submission.
-- Hybrid only checks explicit labels in the title, location or workplace metadata. For manual records include Hybrid in the listed location. Verify the Bengaluru option on multi-city postings.
-- Only enter real information. The example text is written for an ECE student applying to software positions. Review and edit it before reuse. Never pay to apply.
+![Dark dashboard with three portal columns, daily progress and matching employer listings. All figures are illustrative.](docs/dashboard.png)
 
-## Gmail
+## What happens when you apply?
 
-1. Choose **New Gmail application** or **Gmail draft** on a listing. Use the verified application address from the job posting. Edit the generated subject and body. Templates are local and role-dependent.
-2. **Open Gmail draft** uses the signed-in Gmail web session. In the new compose tab click the pinned extension and choose Attach. It tries to match the recipient and subject and drop the current PDF into the editor. Check the actual attachment, upload completion and From address. If Gmail's layout blocks this, attach manually. Send yourself and mark the record sent. The compose URL may be retained in browser history.
-3. **Send with PDF** is optional. It sends the edited message and PDF through Gmail API after a final confirmation. It requires the following one-time local setup. No passwords or client secrets belong in the extension.
+Imagine finding a frontend internship on LinkedIn and the same role on an employer board. Once you record the application, Job Desk hides matching recommendations using the posting ID or a normalized company and title. If a submission has no receipt, it stays in **Check receipt** so the next scan won't put it back in your queue.
 
-### Optional send-only API setup
+| Channel | What Job Desk does | What you do |
+| --- | --- | --- |
+| Greenhouse and Lever | Scans 25 configured public boards. Fills supported forms and can submit a selected batch. | Review eligibility, approve the batch and answer missing questions. |
+| LinkedIn, Naukri and Wellfound | Separates saved jobs, matched email alerts and application progress by portal. | Save in the popup before applying on a portal. The same tab can detect a new success message. Gmail checks and manual confirmation are fallbacks. |
+| Gmail | Prepares an editable email with the role, company and profile. Can send the current PDF after confirmation. | Verify recipient, message and attachment. |
+| Excel | Exports the application history and can update a dedicated workbook while the dashboard stays open. | Choose a file and resume sync after reopening. |
 
-- Sign into Chrome with the intended Gmail account. Save that same email under Applicant details.
-- Use your own [Google Cloud project](https://console.cloud.google.com/). Enable Gmail API, configure Google Auth Platform branding and audience, add your account as a test user if in testing, and enable the scopes `gmail.send` and `userinfo.email`. Public distribution of configured clients may require Google verification.
-- In **Clients** create a **Chrome Extension** OAuth client. Use the exact extension ID shown under **Gmail settings**. A different install path can change the ID.
-- Paste only the client ID into Gmail settings and download the configured manifest. Replace the installed manifest.json locally with that file. Do not commit the configured copy. Reload the extension, reopen the dashboard and select **Connect Gmail**. Review Google's permission screen. The dashboard checks the signed-in email. No inbox-reading permission is requested.
-- Approved messages use Gmail's send endpoint. The log records Gmail acceptance, not recruiter delivery or selection. If delivery is uncertain, check Sent before retrying. Revoke access in Google Account settings when no longer needed.
+## A fresh list every day
 
-## Excel
+Each portal has its own target of 10. Today’s counters reset at midnight in India. Past applications stay in the tracker and continue blocking duplicates. A missing receipt keeps the application pending. Direct applications and email have their own totals.
 
-**Start Excel sync** creates a fresh dedicated workbook. Every tracker change regenerates the workbook from the local log, adding new records and updating statuses by listing ID. Use **Resume Excel sync** to select the last unchanged synced workbook after reopening. Keep one dashboard tab open. External edits, file locks and existing unrelated workbooks are unsupported. Use **Export Excel** or **Export CSV** for independent snapshots.
+Newest postings appear first. Choose **Last 24 hours**, **Last 3 days** or **Last 7 days** to exclude undated listings and email leads. A refresh or edit never counts as a new posting.
 
-Dates use IST. Drafts and unconfirmed attempts have no applied date. Update screening, assessment, interview, offer, rejection and withdrawal in the dashboard. Recognition of employer confirmation pages is best effort. Different posting URLs can represent the same vacancy.
+Employer feeds refresh every 15 minutes while Chrome runs. Matches expire after an hour. Before sharing your details, the extension checks that the employer still lists the same role. A published job can still close without warning. Email leads are shown separately and need verification on the portal.
 
-## Privacy and development
+## Try it locally
 
-The profile, PDF and tracker live in unencrypted local Chrome storage. Never commit them. The extension uses the active tab for explicitly invoked helpers, public board APIs for search, and optional Google identity for direct email. Forms can save partial entries. No third-party AI service is called.
+1. Download **Code → Download ZIP** and extract it. No build step or API key is needed for search.
+2. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select the directory containing `manifest.json`.
+3. Open **Preferences**. Enter comma-separated roles or upload a text PDF under **My résumé** and select **My résumé** matching. Choose jobs, internships or both. Set your annual range in ₹ lakh, save and click **Find openings**.
+4. Start in **Manual** mode. To submit supported forms, save your details and PDF, choose **Auto · selected forms**, select listings and choose **Review & apply**. Keep the dashboard open. Answer on the employer page when prompted. Consent, CAPTCHA and complex forms require personal review.
 
-Edit core.js for employer lists, desk.js for templates and tracking, queue.js for batch selection, and style.css for the theme. Run `node checks.cjs` to test filtering and simulated application state. Reload the unpacked extension after editing. ExcelJS 4.4.0 is included under the MIT license in ExcelJS-LICENSE.txt.
+**Upgrading or connecting Gmail?** Follow the [setup guide](docs/SETUP.md) first. Your profile and résumé are stored unencrypted in this Chrome profile. Optional Gmail checks request mailbox-wide read access. Leave them disabled if you prefer manual tracking.
+
+## Engineering notes
+
+- PDF.js extracts text locally. Matching rules expose the skill tags behind each suggestion. Scanned images need manual roles.
+- Sessions bind permission to a tab, posting, profile and PDF revision. Replacing your résumé cancels pending work.
+- Salary filters compare overlapping disclosed INR ranges. Undisclosed salaries stay visible unless you hide them.
+- Run `node checks.cjs` for the offline test suite. The [Chromium smoke test](docs/smoke.py) uses simulated sites and accounts.
+
+[Design decisions and limitations](docs/ARCHITECTURE.md) · [Setup and dependency credits](docs/SETUP.md)

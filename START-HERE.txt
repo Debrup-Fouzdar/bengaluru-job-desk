@@ -1,2 +1,2 @@
-Open README.md for installation, Gmail, Excel, maintenance and privacy instructions.
-Updating an existing version? Export a backup, replace files in the same installed folder and reload at chrome://extensions. Do not uninstall first.
+Open docs/SETUP.md for installation, Gmail, Excel, maintenance and privacy instructions.
+Updating an existing version? Export a backup, keep your configured 1.2 Gmail manifest and replace remaining files in the same installed folder and reload at chrome://extensions. Do not uninstall first.
