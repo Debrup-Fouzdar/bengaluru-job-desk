@@ -43,10 +43,19 @@ async function init() {
     const importButton = $('importJobs')
     importButton.hidden = false
     const selectedOnly = portal === 'LinkedIn' && url.pathname.startsWith('/jobs/search-results')
+    const filterPage = portal === 'Wellfound' && !/^\/jobs\/\d/.test(url.pathname)
+    if (filterPage) importButton.textContent = 'Filter & import Wellfound jobs'
+    const applyFilter = (allowed) =>
+      chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: filterWellfound,
+        args: [allowed],
+      })
     if (selectedOnly) importButton.textContent = 'Import selected LinkedIn job'
     importButton.onclick = async () => {
       importButton.disabled = true
       try {
+        if (filterPage) await applyFilter(null)
         const [{ result: cards }] = await chrome.scripting.executeScript({
           target: { tabId: tab.id },
           func: readCards,
@@ -72,7 +81,9 @@ async function init() {
         }
         const list = [...merged.values()].sort((a, b) => b.imported - a.imported).slice(0, 120)
         await db.set({ [cache]: list })
-        const count = portalPicks(list, history, state.prefs, 0, false).length
+        const picks = portalPicks(list, history, state.prefs, 0, false)
+        const count = picks.length
+        if (filterPage && cards.length) await applyFilter(picks.map((j) => new URL(j.url).pathname))
         $('msg').textContent = cards.length
           ? added +
             ' new · ' +

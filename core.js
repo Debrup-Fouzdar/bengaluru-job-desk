@@ -81,6 +81,51 @@ function key(url) {
   }
   return u.origin + p
 }
+// Read only evidence in the listing. Posting ages and internship lengths are not requirements.
+function experienceMonths(value = '', description = false) {
+  const text = value
+    .toLowerCase()
+    .replace(/&lt;.*?&gt;|<[^>]*>|&(?:nbsp|amp);/g, ' ')
+    .replace(/&(?:ndash|mdash);/g, '-')
+    .replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten)\b/g, (w) =>
+      String('zero one two three four five six seven eight nine ten'.split(' ').indexOf(w)),
+    )
+  let min =
+    /\b(?:no (?:prior |work |professional )*experience (?:is )?(?:needed|required|necessary)|zero experience|freshers? (?:welcome|can apply))\b/.test(
+      text,
+    )
+      ? 0
+      : null
+  const amounts =
+    /\b(\d+(?:\.\d+)?)\s*\+?\s*(?:(?:years?|yrs?|months?|mos?)?\s*(?:[-–—]|to)\s*\d+(?:\.\d+)?\s*)?[- ]?(years?|yrs?|months?|mos?|yoe)\b/gi
+  for (const m of text.matchAll(amounts)) {
+    const before = text.slice(Math.max(0, m.index - 45), m.index)
+    const after = text.slice(m.index + m[0].length).trimStart()
+    if (
+      /^(?:ago|old|duration|internship|contract|program|degree)\b/.test(after) ||
+      /\b(?:posted|duration|starts? in)\s*:?\s*$/.test(before)
+    )
+      continue
+    if (
+      (m[2].startsWith('m') || (description && m[2] !== 'yoe')) &&
+      !/\b(?:exp(?:erience)?|minimum|required)\s*:?\s*$/.test(before) &&
+      !/^(?:of )?(?:relevant |prior |industry |work |hands-on |professional |development |software |engineering )*(?:exp|required|minimum)/.test(
+        after,
+      )
+    )
+      continue
+    const upperOnly = /\b(?:up to|at most|maximum|max|less than)\s*:?\s*$/.test(before)
+    min = Math.max(min ?? 0, upperOnly ? 0 : Math.ceil(+m[1] * (m[2].startsWith('m') ? 1 : 12)))
+  }
+  return min
+}
+function experienceLabel(job) {
+  const n = job.minMonths
+  if (n == null) return 'Experience unstated'
+  return n === 0
+    ? '0 years accepted'
+    : (n % 12 ? n + ' months' : n / 12 + (n === 12 ? ' year' : ' years')) + ' minimum'
+}
 function parseJob(raw, company, site) {
   const lev = site === 'lever',
     title = lev ? raw.text : raw.title,
@@ -93,11 +138,7 @@ function parseJob(raw, company, site) {
       : raw.location?.name
   const url = lev ? raw.applyUrl : raw.absolute_url
   if (!title || !city(loc) || !url || !url.startsWith('https://')) return
-  if (
-    /\b(senior|sr|staff|principal|manager|lead|director|architect|head|ii|iii|iv|[2-9]\+? years?)\b/i.test(
-      title,
-    )
-  )
+  if (/\b(senior|sr|staff|principal|manager|lead|director|architect|head|ii|iii|iv)\b/i.test(title))
     return
   if (
     !/\b(intern(ship)?s?|trainee|graduate|fresher|junior|jr|associate|apprentice|entry.level|sde[ -]?(?:1|i)|new grad|engineer (i|1)|developer (i|1))\b/i.test(
@@ -112,6 +153,14 @@ function parseJob(raw, company, site) {
   )
     return
   if (/sales|marketing|recruit|civil|mechanical|accountant|design intern/i.test(title)) return
+  const bodyMin = experienceMonths(
+    [raw.descriptionPlain, raw.content, ...(raw.lists || []).map((l) => l.content)]
+      .filter(Boolean)
+      .join('\n'),
+    true,
+  )
+  const titleMin = experienceMonths(title)
+  const minMonths = bodyMin == null ? titleMin : Math.max(bodyMin, titleMin ?? 0)
   const score =
     Number(/intern|trainee|graduate|fresher/i.test(title)) * 3 +
     Number(/software|developer|sde|web|full.?stack|react|java|front.?end|back.?end/i.test(title)) * 4
@@ -123,6 +172,7 @@ function parseJob(raw, company, site) {
     title,
     loc,
     workplace,
+    minMonths,
     pay: salaryOf(raw),
     monthly: /month/i.test(raw.salaryRange?.interval || ''),
     intern: /intern/i.test(raw.categories?.commitment || ''),
@@ -242,6 +292,13 @@ const aliases = {
   machinelearning: /machine learning|\bai\b|\bml\b/,
 }
 function reasonsFor(job, p = {}) {
+  const requiredMonths = job.minMonths ?? experienceMonths(job.title)
+  if (requiredMonths != null && requiredMonths > Math.round(Number(p.experience || 0) * 12)) return null
+  if (
+    job.source === 'Wellfound' &&
+    (job.minMonths === undefined || (requiredMonths === null && !job.entrySignal))
+  )
+    return null
   const internship = job.intern || /\bintern(ship)?s?\b/i.test(job.title)
   if ((p.kind === 'jobs' && internship) || (p.kind === 'internships' && !internship)) return null
   const min = Number(p.min || 0) * 100000,

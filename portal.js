@@ -88,11 +88,12 @@ function parseCard(row, source, now = Date.now()) {
     )
   )
     return
-  const exp = text
-    .replace(/\b\d+\s*(?:yrs?|years?)\s+ago\b/gi, '')
-    .match(/\b(\d+)\s*(?:[-–]\s*\d+|\+)?\s*(?:yrs?|years?)\b/i)
-  if (exp && +exp[1] > 1) return
-  const junior = /\b(freshers?|entry.level|new grad|campus hire)\b/i.test(text) || (exp && +exp[1] <= 1)
+  const minMonths = experienceMonths(text)
+  const entrySignal =
+    /\b(interns?|internships?|freshers?|entry.level|new grad(?:uate)?|graduate trainee|trainee|apprentice|campus hire)\b/i.test(
+      text,
+    )
+  const junior = entrySignal || minMonths !== null
   const job = parseJob(
     {
       title,
@@ -134,7 +135,16 @@ function parseCard(row, source, now = Date.now()) {
       /(?:₹|INR|Rs\.?)?\s*(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s*(?:LPA|Lacs? P\.A|lakhs? per annum)\b/i,
     )
   if (pay && +pay[1] > 0 && +pay[2] >= +pay[1]) job.pay = [+pay[1] * 100000, +pay[2] * 100000]
-  return { ...job, id, source, posted, approximate: !!ago && !time, imported: now }
+  return {
+    ...job,
+    minMonths,
+    entrySignal,
+    id,
+    source,
+    posted,
+    approximate: !!ago && !time,
+    imported: now,
+  }
 }
 function portalPicks(rows, logs, prefs, hours, hybrid, now = Date.now()) {
   const picks = []
@@ -146,4 +156,49 @@ function portalPicks(rows, logs, prefs, hours, hybrid, now = Date.now()) {
     picks.push(job)
   }
   return picks
+}
+
+// Only runs on an explicit popup action. Keep the original display rules for undo and reimport.
+function filterWellfound(allowed) {
+  if (
+    !/^https:\/\/(www\.)?wellfound\.com\/(location|role|jobs)(\/|$)/.test(location.href) ||
+    /^\/jobs\/\d/.test(location.pathname)
+  )
+    return
+  window.jobDeskUndo?.()
+  if (!allowed) return
+  const keep = new Set(allowed)
+  const links = [...document.querySelectorAll('a[href*="/jobs/"]')].filter(
+    (a) => /^\/jobs\/\d+/.test(a.pathname) && a.getClientRects().length,
+  )
+  const hidden = new Map()
+  for (const a of links) {
+    if (keep.has(a.pathname)) continue
+    let row = null
+    for (let node = a.parentElement; node && node !== document.body; node = node.parentElement) {
+      if (
+        node.querySelector('a[href*="/company/"]') ||
+        [...node.querySelectorAll('a[href*="/jobs/"]')].some((b) => b.pathname !== a.pathname)
+      )
+        break
+      row = node
+    }
+    if (row && !hidden.has(row)) {
+      hidden.set(row, [row.style.display, row.style.getPropertyPriority('display')])
+      row.style.setProperty('display', 'none', 'important')
+    }
+  }
+  if (!hidden.size) return
+  const undo = document.createElement('button')
+  undo.type = 'button'
+  undo.textContent = 'Job Desk · ' + hidden.size + ' hidden · Show all'
+  undo.style.cssText =
+    'position:fixed;bottom:12px;left:12px;z-index:2147483647;padding:10px 14px;border-radius:12px;background:#102033;color:white;cursor:pointer'
+  window.jobDeskUndo = () => {
+    for (const [node, style] of hidden) node.style.setProperty('display', ...style)
+    undo.remove()
+    delete window.jobDeskUndo
+  }
+  undo.onclick = window.jobDeskUndo
+  document.body.append(undo)
 }

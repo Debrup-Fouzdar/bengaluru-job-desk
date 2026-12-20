@@ -215,3 +215,23 @@ const autoTerms = ctx.resumeTerms(['Java', 'React', 'Database'])
 assert(autoTerms.includes('Backend') && autoTerms.includes('React') && autoTerms.includes('Java'))
 assert(ctx.reasonsFor({ title: 'Java Intern' }, { mode: 'resume', tags: ['Java'] }))
 console.log('Résumé roles and skills passed')
+for (const [text, months] of [
+  ['1 year ago', null],
+  ['6 months internship', null],
+  ['0–1 years of exp', 0],
+  ['0 years of exp', 0],
+  ['6 months of experience', 6],
+  ['1+ yrs', 12],
+  ['one to three years', 12],
+  ['2 YOE', 24],
+  ['0-2 yrs, 1 year required', 12],
+  ['No prior experience required', 0],
+  ['1.5 years of experience', 18],
+])
+  assert.equal(ctx.experienceMonths(text), months, text)
+const juniorOpening = { title: 'Java Developer', source: 'Wellfound', minMonths: 6 }
+assert(!ctx.reasonsFor(juniorOpening, {}))
+assert(ctx.reasonsFor(juniorOpening, { experience: '0.5' }))
+assert(!ctx.reasonsFor({ ...juniorOpening, minMonths: null }, {}))
+assert(!ctx.reasonsFor({ ...juniorOpening, minMonths: undefined }, {}))
+console.log('Experience limits and unverified Wellfound cards passed')

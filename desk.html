@@ -46,7 +46,8 @@
       <label class="wide"
         ><span id="rolesLabel">Roles, separated by commas</span><textarea rows="2" name="roles" placeholder="Frontend, Java, QA · blank for all"></textarea></label>
       <label
-        >Minimum ₹ LPA<input name="min" type="number" min="0" step="0.01" placeholder="Any"
+        >Your experience (years)<input name="experience" type="number" min="0" max="60" step="0.01" required value="0"/></label>
+      <label>Minimum ₹ LPA<input name="min" type="number" min="0" step="0.01" placeholder="Any"
       /></label>
       <label
         >Maximum ₹ LPA<input name="max" type="number" min="0" step="0.01" placeholder="Any"
@@ -56,7 +57,7 @@
       ><input type="checkbox" name="hideUnknown" /> Hide jobs with undisclosed pay</label
     >
     <small
-      >Includes overlapping INR ranges. Monthly stipends are annualised. Salaries are often
+      >Use 0 for fresher or 0.5 for six months. Jobs requiring more experience are hidden when the minimum is available. Check unstated requirements before applying. Includes overlapping INR ranges. Monthly stipends are annualised. Salaries are often
       undisclosed.</small
     >
     <p id="skills"></p>

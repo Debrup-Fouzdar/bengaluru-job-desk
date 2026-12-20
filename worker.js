@@ -11,7 +11,7 @@ async function boardJobs(site, slug, company) {
   const res = await fetch(
     lev
       ? 'https://api.lever.co/v0/postings/' + slug + '?mode=json'
-      : 'https://boards-api.greenhouse.io/v1/boards/' + slug + '/jobs?pay_transparency=true',
+      : 'https://boards-api.greenhouse.io/v1/boards/' + slug + '/jobs?pay_transparency=true&content=true',
     { signal: AbortSignal.timeout(13000), credentials: 'omit', cache: 'no-store', redirect: 'error' },
   )
   if (!res.ok) throw Error('Board unavailable')

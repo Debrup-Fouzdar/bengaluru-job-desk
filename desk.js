@@ -63,20 +63,32 @@ for (const k of ['Introduction', 'Availability'])
 async function start() {
   const { profile } = await db.get('profile')
   $('setup').open = !profile
+  const cleaned = { ...profile }
   for (const [k, v] of Object.entries(defaults)) {
     const input = el('input', '', el('label', k.toUpperCase(), $('fields')))
     input.name = k
-    input.value = profile?.[k] ?? v
+    input.value = (profile?.[k] ?? v).trim()
+    if (profile && typeof profile[k] === 'string') cleaned[k] = input.value
+    input.addEventListener('input', () => {
+      const clean = input.value.trimStart()
+      if (clean === input.value) return
+      const pos = input.selectionStart
+      const removed = input.value.length - clean.length
+      input.value = clean
+      if (pos !== null) input.setSelectionRange(Math.max(0, pos - removed), Math.max(0, pos - removed))
+    })
     input.required = !['linkedin', 'github', 'introduction', 'availability'].includes(k)
     input.type = k === 'email' ? 'email' : ['linkedin', 'github'].includes(k) ? 'url' : 'text'
   }
+  if (profile && Object.keys(cleaned).some((k) => profile[k] !== cleaned[k]))
+    await db.set({ profile: cleaned })
   await render()
   prefsLoad(data.prefs)
   $('searchBox').open = !data.prefs
 }
 $('profile').onsubmit = async (e) => {
   e.preventDefault()
-  const profile = Object.fromEntries(new FormData(e.target))
+  const profile = Object.fromEntries([...new FormData(e.target)].map(([k, v]) => [k, v.trim()]))
   await db.set({ profile })
   $('setup').open = false
   notice('Saved on this device.')
@@ -287,6 +299,8 @@ function draw() {
           ' IST · '
         : 'Posting date unavailable · ') +
         formatPay(j) +
+        ' · ' +
+        experienceLabel(j) +
         (j.why?.length ? ' · Matches ' + j.why.join(', ') : ''),
       d,
     ).style.display = 'block'

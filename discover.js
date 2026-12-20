@@ -124,10 +124,22 @@ function portalAddress(name, p) {
       slug +
       '-jobs-in-bangalore?k=' +
       encodeURIComponent(query) +
-      '&l=bangalore&experience=0&qproductJobSource=2' +
+      '&l=bangalore&experience=' +
+      Math.floor(Number(p.experience || 0)) +
+      '&qproductJobSource=2' +
       (internship ? '&qinternshipFlag=true' : '') +
       '&naukriCampus=true'
     )
+  }
+  if (name === 'Wellfound') {
+    const slug = [
+      [/backend|back.end/i, 'backend-engineer'],
+      [/data analyst/i, 'data-analyst'],
+      [/^qa/i, 'qa-engineer'],
+      [/machine learning/i, 'machine-learning-engineer'],
+      [/software engineer/i, 'software-engineer'],
+    ].find(([pattern]) => pattern.test(role))?.[1]
+    if (slug) return 'https://wellfound.com/role/l/' + slug + '/bangalore'
   }
   return portals[name]
 }
@@ -144,6 +156,14 @@ function portalColumns() {
     top.className = 'portalTop'
     link(top, name + ' ↗', portalAddress(name, p))
     el('b', today.length + ' / 10 applied', top)
+    if (name === 'Wellfound')
+      el(
+        'small',
+        'On Wellfound, click the extension → Filter & import. Limit: ' +
+          (p.experience || 0) +
+          ' yr. Reimport older cards.',
+        col,
+      )
     const saved = all.filter((j) => j.status === 'Saved' && !blocked(j, logs))
     const applied = all
       .filter(applicationDate)
@@ -204,7 +224,9 @@ function portalColumns() {
                       new Date(j.posted).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })
                     : 'Undated') +
                   ' · ' +
-                  formatPay(j)
+                  formatPay(j) +
+                  ' · ' +
+                  experienceLabel(j)
                 : 'Email lead · verify on portal')),
         line,
       )
