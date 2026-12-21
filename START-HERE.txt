@@ -1,4 +1,4 @@
-Job Desk 2.1.5
+Job Desk 2.1.6
 First install: follow docs/SETUP.md.
 Upgrade: copy into the SAME folder and reload in chrome://extensions. Do not uninstall.
 If Gmail is configured, keep your old manifest.json for the first reload.

@@ -1,7 +1,9 @@
 // Read rendered cards only. The popup also injects this function without its outer scope.
 function readCards(source) {
   const domain = source.toLowerCase() + '.com'
-  if (location.protocol !== 'https:' || location.hostname.replace(/^www\./, '') !== domain) return []
+  const site = (host) =>
+    source === 'LinkedIn' && host === 'in.linkedin.com' ? domain : host.replace(/^www\./, '')
+  if (location.protocol !== 'https:' || site(location.hostname) !== domain) return []
   const path = {
     LinkedIn: /^\/jobs\/view\/(?:[^/]*-)?\d{6,}\/?$/,
     Naukri: /^\/job-listings-.+-\d{8,}\/?$/,
@@ -17,12 +19,61 @@ function readCards(source) {
   // LinkedIn search can render the entire list as buttons with only one detail link.
   const rejected = new Set()
   if (source === 'LinkedIn') {
-    const selected = new URL(location.href).searchParams.get('currentJobId')
-    if (
-      selected &&
-      /job id provided may not be valid|job posting has been removed/i.test(document.body.innerText)
-    )
-      rejected.add(selected)
+    const standalone = location.pathname.match(/^\/jobs\/view\/(?:[^/]*-)?(\d{6,})\/?$/)?.[1]
+    const selected = standalone || new URL(location.href).searchParams.get('currentJobId')
+    const unavailable =
+      /job id provided may not be valid|job posting has been removed|unable to load the page|this job is no longer available/i.test(
+        document.body.innerText,
+      )
+    if (selected && unavailable) rejected.add(selected)
+    const cleanTitle = (t) =>
+      clean(t?.replace(/^selected,\s*/i, '').replace(/\s*\(Verified job\)\s*$/i, ''))
+    // A standalone LinkedIn listing often has no link pointing back to itself.
+    if (standalone) {
+      const url = 'https://www.linkedin.com/jobs/view/' + standalone
+      if (unavailable) return [{ url, title: '', company: '', loc: '', text: 'Expired' }]
+      const header = document.body.innerText.split(
+        /\n(?:About the job|Similar jobs|More jobs|Use AI to assess)/i,
+      )[0]
+      const closed = /no longer accepting applications|^\s*(?:applied|application sent)\b/im.test(header)
+      if (closed) return [{ url, title: '', company: '', loc: '', text: 'Already applied' }]
+      for (const anchor of document.querySelectorAll('a[href*="/company/"]')) {
+        const company = clean(anchor.innerText)
+        if (!visible(anchor) || !company || company.length > 120) continue
+        let node = anchor.parentElement
+        for (let i = 0; node && node !== document.body && i < 9; i++, node = node.parentElement) {
+          const text = node.innerText
+          if (text.length > 1800) break
+          const lines = text.split('\n').map(clean).filter(Boolean)
+          const idx = lines.indexOf(company)
+          const locationIndex = lines.findIndex(
+            (l, n) =>
+              n > idx &&
+              /\b(bengaluru|bangalore)\b/i.test(l) &&
+              (!/intern|developer|engineer/i.test(l) || l.includes('·')),
+          )
+          if (idx < 0 || locationIndex <= idx + 1) continue
+          const title = cleanTitle(lines[idx + 1])
+          const loc = clean(lines[locationIndex].split('·')[0])
+          if (!title || title.length > 150 || !/\b(bengaluru|bangalore)\b/i.test(loc)) continue
+          const details = header.slice(header.indexOf(company), header.indexOf(company) + 1400)
+          const description =
+            document.body.innerText
+              .split(/\nAbout the job\s*\n/i)[1]
+              ?.split(/\n(?:Similar jobs|More jobs|About the company)/i)[0] || ''
+          return [
+            {
+              url,
+              title,
+              company,
+              loc,
+              text: text + '\n' + details,
+              description: description.slice(0, 12000),
+            },
+          ]
+        }
+      }
+    }
     for (const card of document.querySelectorAll(
       '[role="button"][componentkey^="job-card-component-ref-"],[data-occludable-job-id],[data-job-id]',
     )) {
@@ -35,12 +86,28 @@ function readCards(source) {
       const text = card.innerText
       if (text.length > 2400) continue
       const lines = text.split('\n').map(clean).filter(Boolean)
-      const cleanTitle = (t) => clean(t?.replace(/\s*\(Verified job\)\s*$/i, ''))
-      const title = cleanTitle(lines.shift())
+      const title = cleanTitle(
+        read(card, '.job-card-list__title,.job-card-list__title--link,.base-search-card__title') ||
+          lines[0],
+      )
       while (lines.length && cleanTitle(lines[0]) === title) lines.shift()
-      const company = lines.shift()
-      const loc = lines.find((line) => /\b(bengaluru|bangalore)\b/i.test(line))
-      if (!title || !company || !loc || title.length > 150 || company.length > 120 || loc.length > 200)
+      const company =
+        read(
+          card,
+          '.artdeco-entity-lockup__subtitle,.job-card-container__primary-description,.base-search-card__subtitle',
+        ) || lines.shift()
+      const loc =
+        read(card, '.job-card-container__metadata-wrapper,.job-search-card__location') ||
+        lines.find((line) => /\b(bengaluru|bangalore)\b/i.test(line))
+      if (
+        !title ||
+        !company ||
+        !loc ||
+        company === loc ||
+        title.length > 150 ||
+        company.length > 120 ||
+        loc.length > 200
+      )
         continue
       if (/^(?:applied|application sent|no longer accepting applications)\b/im.test(text))
         rejected.add(id)
@@ -59,14 +126,17 @@ function readCards(source) {
     }
     if (
       u.protocol !== 'https:' ||
-      u.hostname.replace(/^www\./, '') !== domain ||
+      site(u.hostname) !== domain ||
       u.port ||
       u.username ||
       u.password ||
       !path.test(u.pathname)
     )
       continue
-    const url = u.origin + u.pathname
+    const url =
+      source === 'LinkedIn'
+        ? 'https://www.linkedin.com/jobs/view/' + u.pathname.match(/(\d{6,})\/?$/)[1]
+        : u.origin + u.pathname
     if (source === 'LinkedIn') {
       const id = u.pathname.match(/(\d{6,})\/?$/)?.[1]
       if (rejected.has(id) || seen.has('https://www.linkedin.com/jobs/view/' + id)) continue
@@ -121,6 +191,10 @@ function readCards(source) {
       const url = 'https://www.linkedin.com/jobs/view/' + id
       if (!seen.has(url)) seen.set(url, { url, title: '', company: '', loc: '', text: 'Expired' })
     }
+  if (source === 'LinkedIn' && path.test(location.pathname)) {
+    const current = location.pathname.match(/(\d{6,})\/?$/)[1]
+    return [...seen.values()].filter((r) => r.url.endsWith('/' + current))
+  }
   return [...seen.values()]
 }
 function parseCard(row, source, now = Date.now()) {
@@ -133,7 +207,9 @@ function parseCard(row, source, now = Date.now()) {
     )
   )
     return
-  const minMonths = experienceMonths(title + '\n' + text)
+  const headlineMin = experienceMonths(title + '\n' + text)
+  const bodyMin = experienceMonths(row.description || '', true)
+  const minMonths = bodyMin === null ? headlineMin : Math.max(headlineMin ?? 0, bodyMin)
   const entrySignal =
     /\b(interns?|internships?|freshers?|entry.level|new grad(?:uate)?|graduate trainee|trainee|apprentice|campus hire)\b/i.test(
       text,

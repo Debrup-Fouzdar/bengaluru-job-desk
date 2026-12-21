@@ -75,7 +75,7 @@ function key(url) {
     return 'https://www.naukri.com/job-listings-' + p.match(/-(\d+)$/)[1]
   if (u.hostname === 'jobs.lever.co') return u.origin + p.replace(/\/apply$/, '')
   if (u.hostname.endsWith('.greenhouse.io')) return 'https://job-boards.greenhouse.io' + p
-  if (['linkedin.com', 'www.linkedin.com'].includes(u.hostname)) {
+  if (['linkedin.com', 'www.linkedin.com', 'in.linkedin.com'].includes(u.hostname)) {
     const id = p.match(/(\d{6,})$/)?.[1] || u.searchParams.get('currentJobId')
     if (id && /^\d+$/.test(id)) return 'https://www.linkedin.com/jobs/view/' + id
   }

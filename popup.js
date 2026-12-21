@@ -34,7 +34,9 @@ async function init() {
     return
   }
   const portal = ['LinkedIn', 'Naukri', 'Wellfound'].find(
-    (k) => url.hostname.replace(/^www[.]/, '') === k.toLowerCase() + '.com',
+    (k) =>
+      (k === 'LinkedIn' && url.hostname === 'in.linkedin.com') ||
+      url.hostname.replace(/^www[.]/, '') === k.toLowerCase() + '.com',
   )
   if (portal) {
     const id = key(tab.url),
@@ -51,7 +53,45 @@ async function init() {
         func: filterWellfound,
         args: [allowed],
       })
-    if (linkedSearch) importButton.textContent = 'Import visible LinkedIn jobs'
+    const linkedin = portal === 'LinkedIn'
+    const direct = linkedin && url.pathname.startsWith('/jobs/view/')
+    const results = document.createElement('div')
+    if (linkedin) {
+      $('msg').after(results)
+      importButton.textContent = direct ? 'Read this LinkedIn job' : 'Import visible LinkedIn jobs'
+      const restart = document.createElement('a')
+      restart.textContent = 'Fresh Bengaluru internship search ↗'
+      restart.href =
+        'https://www.linkedin.com/jobs/search-results/?keywords=Software+Developer+Intern+Bengaluru&location=Bengaluru%2C+Karnataka%2C+India&f_E=1&sortBy=DD'
+      restart.target = '_blank'
+      restart.rel = 'noopener noreferrer'
+      results.after(restart)
+    }
+    const readPage = async () => {
+      const [entry] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: readCards,
+        args: [portal],
+      })
+      if (!Array.isArray(entry?.result)) throw Error('Page unavailable')
+      return entry.result
+    }
+    function populate(cards) {
+      const row = cards.find((c) => key(c.url) === id)
+      if (!row) return
+      if (['Expired', 'Already applied'].includes(row.text)) {
+        $('portal').hidden = true
+        $('msg').textContent =
+          row.text === 'Expired'
+            ? 'This listing did not load. Try the other results.'
+            : 'Already applied or closed.'
+        return
+      }
+      for (const k of ['company', 'title', 'loc']) {
+        const field = $('portal').elements.namedItem(k)
+        if (!field.value && row[k]) field.value = row[k]
+      }
+    }
     importButton.onclick = async () => {
       importButton.disabled = true
       try {
@@ -64,11 +104,13 @@ async function init() {
           })
         const isList = linkedSearch || (portal === 'Naukri' && !url.pathname.includes('/job-listings-'))
         if (isList) await hideRepeats([])
-        const [{ result: cards }] = await chrome.scripting.executeScript({
-          target: { tabId: tab.id },
-          func: readCards,
-          args: [portal],
-        })
+        results.replaceChildren()
+        let cards = await readPage()
+        if (linkedin && !cards.some((c) => c.title)) {
+          await new Promise((resolve) => setTimeout(resolve, 700))
+          cards = await readPage()
+        }
+        if (linkedin) populate(cards)
         const cache = 'cards:' + portal,
           state = await db.get(null)
         const history = jobHistory(state)
@@ -95,12 +137,46 @@ async function init() {
           if (repeats.length) await hideRepeats(repeats.map((c) => c.url))
         }
         const list = [...merged.values()].sort((a, b) => b.imported - a.imported).slice(0, 120)
-        await db.set({ [cache]: list })
+        if (cards.length) await db.set({ [cache]: list })
         const picks = portalPicks(list, history, state.prefs, 0, false).filter(
           (job) => !wasShown(job, state),
         )
         const count = picks.length
         if (filterPage && cards.length) await applyFilter(picks.map((j) => new URL(j.url).pathname))
+        if (linkedin) {
+          const currentIds = new Set(cards.map((c) => key(c.url)))
+          const matches = picks.filter((j) => currentIds.has(j.id))
+          const failed = cards.some((c) => c.text === 'Expired')
+          const readable = cards.filter(
+            (c) => c.title && !['Expired', 'Already applied'].includes(c.text),
+          ).length
+          const previous = cards.filter((c) => wasShown({ ...c, id: key(c.url) }, state)).length
+          $('msg').textContent =
+            (failed ? 'Selected job unavailable. ' : '') +
+            (readable
+              ? readable +
+                ' readable · ' +
+                matches.length +
+                ' new matches. ' +
+                (matches.length
+                  ? 'Open a listing below.'
+                  : previous
+                    ? 'Check Previously shown or load more jobs.'
+                    : 'Check role, pay and experience filters or try another page.')
+              : cards.length
+                ? 'Only closed or applied jobs found. Try another page.'
+                : 'No readable Bengaluru listings. Scroll the list or open a job title in a new tab and try again.')
+          for (const job of matches.slice(0, 10)) {
+            const a = document.createElement('a')
+            a.href = job.id + '/'
+            a.target = '_blank'
+            a.rel = 'noopener noreferrer'
+            a.textContent = job.title + ' · ' + job.company + ' ↗'
+            a.style.cssText = 'display:block;padding:8px 0;overflow-wrap:anywhere'
+            results.append(a)
+          }
+          return
+        }
         $('msg').textContent = cards.length
           ? added +
             ' new · ' +
@@ -144,6 +220,10 @@ async function init() {
     }
     if (existing)
       for (const k of ['company', 'title', 'loc']) f.elements.namedItem(k).value = existing[k]
+    if (linkedin && !existing)
+      readPage()
+        .then(populate)
+        .catch(() => {})
     f.onsubmit = async (e) => {
       e.preventDefault()
       const j = Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, v.trim()]))
