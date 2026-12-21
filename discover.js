@@ -369,7 +369,7 @@ function dashboardMetrics(matches) {
 // Carry over local Gmail settings without sending them anywhere.
 function downloadManifest() {
   const manifest = chrome.runtime.getManifest()
-  manifest.version = '2.1.6'
+  manifest.version = '2.1.7'
   manifest.content_scripts ??= []
   manifest.content_scripts.push({
     matches: ['https://wellfound.com/role/l/*/bangalore*'],

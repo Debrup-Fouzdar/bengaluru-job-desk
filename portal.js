@@ -197,6 +197,32 @@ function readCards(source) {
   }
   return [...seen.values()]
 }
+// Require an explicit INR amount and monthly period. A missing salary stays unknown.
+function monthlyINR(text) {
+  const amount = String.raw`\d+(?:\.\d+)?(?:[ \t]*k)?`
+  const currency = String.raw`(?:₹|\bINR(?=\s|\d)|\bRs\.?)\s*`
+  const pattern = new RegExp(
+    currency +
+      '(' +
+      amount +
+      ')' +
+      '(?:\\s*(?:[-–—]|to)\\s*(?:' +
+      currency +
+      ')?(' +
+      amount +
+      '))?' +
+      '\\s*(?:\\/|per\\s+)\\s*(?:month|mo|mth)\\b',
+    'i',
+  )
+  const m = text.replace(/(\d),(?=\d)/g, '$1').match(pattern)
+  if (!m) return null
+  const value = (s) => Math.round(parseFloat(s) * (/k/i.test(s) ? 12000 : 12))
+  const shortRange = m[2] && /k/i.test(m[2]) && !/k/i.test(m[1]) && +m[1] <= parseFloat(m[2])
+  const lo = value(shortRange ? m[1] + 'k' : m[1])
+  const hi = m[2] ? value(m[2]) : lo
+  return Number.isSafeInteger(hi) && lo <= hi ? [lo, hi] : null
+}
+
 function parseCard(row, source, now = Date.now()) {
   const { url, title, company, loc, text, time } = row
   const id = key(url)
@@ -233,10 +259,16 @@ function parseCard(row, source, now = Date.now()) {
   )
   if (!job) return
   if (/\bhybrid\b/i.test(text) && !/\b(?:not|non|no)[ -]hybrid\b/i.test(text)) job.workplace = 'Hybrid'
-  const ago = text.match(/\b(\d+)\s*(minute|min|hour|hr|day|week|mo(?:nth)?|h|d|w)s?\s+ago\b/i)
+  const ago = text.match(
+    /\b(\d+)\s*(minute|min|hour|hr|day|week|mo(?:nth)?|year|yr|m|h|d|w|y)s?\.?\s+ago\b/i,
+  )
   const units = {
     minute: 60,
     min: 60,
+    m: 60,
+    year: 31536000,
+    yr: 31536000,
+    y: 31536000,
     hour: 3600,
     hr: 3600,
     h: 3600,
@@ -247,9 +279,8 @@ function parseCard(row, source, now = Date.now()) {
     mo: 2592000,
     month: 2592000,
   }
-  const posted =
-    publication({ datePosted: time }, now) ||
-    (ago ? now - Number(ago[1]) * units[ago[2].toLowerCase()] * 1000 : null)
+  const exact = publication({ datePosted: time }, now)
+  const posted = exact || (ago ? now - Number(ago[1]) * units[ago[2].toLowerCase()] * 1000 : null)
   const pay = text
     .replaceAll(',', '')
     .match(
@@ -266,6 +297,15 @@ function parseCard(row, source, now = Date.now()) {
     ]
   const lakhs = text.match(/₹\s*(\d+(?:\.\d+)?)L\s*[-–]\s*₹?\s*(\d+(?:\.\d+)?)L\b/i)
   if (lakhs) job.pay = [+lakhs[1] * 100000, +lakhs[2] * 100000]
+  if (!job.pay) {
+    const monthly = monthlyINR(text)
+    if (monthly) {
+      job.pay = monthly
+      job.monthly = true
+    } else if (/(?:^|[\n|·•]|\bstipend\s*[:–-]|\()\s*unpaid\b(?!\s+leave)/im.test(text)) {
+      job.pay = [0, 0]
+    }
+  }
   return {
     ...job,
     minMonths,
@@ -273,7 +313,7 @@ function parseCard(row, source, now = Date.now()) {
     id,
     source,
     posted,
-    approximate: !!ago && !time,
+    approximate: !!ago && !exact,
     imported: now,
   }
 }
@@ -365,7 +405,11 @@ function portalKeys(job) {
   return [job.id, fingerprintJob(job)].filter(Boolean).map((v) => 'shown:' + v)
 }
 function wasShown(job, state) {
-  return portalKeys(job).some((k) => state[k] === true)
+  // Older installations may have recorded the label at the start of the title.
+  const legacy = fingerprintJob(job, true)
+  return (
+    portalKeys(job).some((k) => state[k] === true) || (!!legacy && state['shown:' + legacy] === true)
+  )
 }
 
 // On an explicit import, collapse only identifiable repeats. Never click portal controls.

@@ -223,18 +223,22 @@ const normalized = (s) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
-function fingerprintJob(j) {
+function fingerprintJob(j, prefixIntern = false) {
   const company = normalized(j.company)
     .replace(/\b(pvt|private|ltd|limited|inc|llp)\b/g, '')
     .replaceAll(' ', '')
-  const role = normalized(j.title)
+  const words = normalized(j.title)
     .replace(/\b(bangalore|bengaluru|india|hybrid|onsite|remote)\b/g, '')
-    .replace(/\binternship\b/g, 'intern')
-    .replaceAll(' ', '')
+    .replace(/\binternships?\b/g, 'intern')
+    .trim()
+  // Move an internship label at either edge, preserving the actual role and its word order.
+  const edge = /^intern\b|\bintern$/.test(words)
+  const base = (edge ? words.replace(/^intern\b|\bintern$/g, '') : words).replaceAll(' ', '')
+  const role = !edge ? base : prefixIntern ? 'intern' + base : base + 'intern'
   return company && role ? company + '|' + role : ''
 }
 function matchJob(a, b) {
-  if (a.id === b.id) return true
+  if (a.id && a.id === b.id) return true
   const k = fingerprintJob(a)
   return !!k && k === fingerprintJob(b)
 }
@@ -331,6 +335,7 @@ function reasonsFor(job, p = {}) {
   return hits
 }
 function formatPay(j) {
+  if (j.pay?.[1] === 0) return 'Unpaid'
   return j.pay
     ? '₹' +
         [...new Set(j.pay.map((n) => +(n / 100000).toFixed(2)))].join('–') +

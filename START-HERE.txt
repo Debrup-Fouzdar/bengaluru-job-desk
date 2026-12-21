@@ -1,6 +1,9 @@
-Job Desk 2.1.6
+Job Desk 2.1.7
 First install: follow docs/SETUP.md.
-Upgrade: copy into the SAME folder and reload in chrome://extensions. Do not uninstall.
-If Gmail is configured, keep your old manifest.json for the first reload.
-In Job Desk under Wellfound click Download updated manifest. Replace your installed manifest.json with this download, then reload again.
-The new manifest enables filtering on Wellfound role searches. Keep your personal manifest private.
+Upgrade from 2.1.6: copy core.js and portal.js into your current extension folder.
+Keep your configured manifest.json. Click Reload in chrome://extensions, refresh the
+dashboard and portal tabs, then import listings again to refresh cached pay and dates.
+Chrome still shows your old version if you keep the old manifest. For the updated
+version label, copy discover.js too and use Download updated manifest on the dashboard.
+Other upgrades: back up your tracker and follow docs/SETUP.md. Do not uninstall.
+Keep personal manifests and applicant records private.

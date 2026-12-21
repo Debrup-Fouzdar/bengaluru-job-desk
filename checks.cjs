@@ -249,3 +249,66 @@ for (const [text, expected] of [
   assert.equal(ctx.experienceMonths(text), expected, text)
 assert(!ctx.reasonsFor(juniorOpening, { experience: '0.49' }))
 console.log('Mixed units, incomplete months and posting ages passed')
+
+// Imported listings use the same parser and filters as the popup and dashboard.
+vm.runInContext(fs.readFileSync(__dirname + '/portal.js', 'utf8'), ctx)
+{
+  const now = Date.parse('2026-12-21T07:00:00Z')
+  function listing(detail, source = 'Naukri', title = 'Java Developer Intern', time) {
+    const url = {
+      Naukri: 'https://www.naukri.com/job-listings-test-1234567890',
+      LinkedIn: 'https://www.linkedin.com/jobs/view/9876543210',
+      Wellfound: 'https://wellfound.com/jobs/456789-test',
+    }[source]
+    const text = [title, 'Sample', 'Bengaluru', detail].join('\n')
+    const job = ctx.parseCard(
+      { url, title, company: 'Sample', loc: 'Bengaluru', text, time },
+      source,
+      now,
+    )
+    assert(job, detail)
+    return job
+  }
+  const visible = (job, prefs = {}, hours = 0, logs = []) =>
+    ctx.portalPicks([job], logs, prefs, hours, false, now).length === 1
+  const stipend = listing('₹ 12,000/month')
+  assert.deepEqual([...stipend.pay], [144000, 144000])
+  assert.equal(ctx.formatPay(stipend), '₹1.44 LPA (annualised)')
+  assert(!visible(stipend, { min: 4 }))
+  assert(visible(stipend, { min: 1.44, max: 1.44 }))
+  for (const detail of ['₹12k – ₹15k/month', 'INR 12,000 to 15,000 per month', 'Rs. 12-15K/mo'])
+    assert.deepEqual([...listing(detail).pay], [144000, 180000], detail)
+  const unpaid = listing('Unpaid')
+  assert.equal(ctx.formatPay(unpaid), 'Unpaid')
+  assert(!visible(unpaid, { min: 4 }))
+  assert(visible(unpaid, { hideUnknown: true }))
+  for (const detail of ['Not disclosed', '6 months', 'USD 500/month', 'Unpaid leave available']) {
+    const unknown = listing(detail)
+    assert.equal(unknown.pay, null)
+    assert(visible(unknown, { min: 4 }))
+    assert(!visible(unknown, { hideUnknown: true }))
+  }
+  const old = listing('1 year ago', 'LinkedIn')
+  assert.equal(old.posted, now - 365 * 86400000)
+  assert(!visible(old, {}, 168))
+  assert.equal(old.minMonths, null)
+  const recent = listing('30m ago', 'LinkedIn')
+  assert.equal(recent.posted, now - 1800000)
+  assert(visible(recent, {}, 24))
+  assert.equal(listing('1mo ago').posted, now - 30 * 86400000)
+  assert.equal(
+    listing('1 year ago', 'LinkedIn', undefined, new Date(now - 10000).toISOString()).posted,
+    now - 10000,
+  )
+  const reversed = listing('1 day ago', 'Wellfound', 'Intern - Java Developer')
+  assert(ctx.matchJob(recent, reversed))
+  assert(!visible(reversed, {}, 0, [{ ...recent, status: 'Confirmed', date: day(now) }]))
+  assert(ctx.wasShown(recent, { 'shown:sample|internjavadeveloper': true }))
+  assert(ctx.wasShown(reversed, { 'shown:sample|javadeveloperintern': true }))
+  assert(!ctx.matchJob(recent, { ...reversed, company: 'Other' }))
+  assert(!ctx.matchJob(recent, { ...reversed, title: 'Java Developer' }))
+  assert(!ctx.matchJob(recent, { ...reversed, title: 'Intern - Python Developer' }))
+  console.log(
+    'Portal stipend, unpaid and unknown pay, relative time and reordered internship checks passed',
+  )
+}
