@@ -66,17 +66,35 @@ with sync_playwright() as w:
     portal.goto("https://www.linkedin.com/jobs/search-results/?currentJobId=88888888")
     portal.set_content("""<div>Unable to load the page. Job id provided may not be valid or the job posting has been removed.</div>
     <div role="button" componentkey="job-card-component-ref-88888888">Backend Intern<br>Removed<br>Bengaluru</div>
-    <div role="button" componentkey="job-card-component-ref-99999999">Software Engineer Intern (Verified job)<br>Software Engineer Intern<br>New Labs<br>Bengaluru (Hybrid)<br>300K INR/yr - 600K INR/yr<br>1 day ago</div>
+    <div role="button" componentkey="job-card-component-ref-99999999">Selected, Software Engineer Intern (Verified job)<br>Software Engineer Intern<br>New Labs<br>Bengaluru (Hybrid)<br>300K INR/yr - 600K INR/yr<br>1 day ago</div>
     <div role="button" componentkey="job-card-component-ref-77777777">Frontend Intern<br>Old Labs<br>Bengaluru<br>Applied</div>""")
     for script in ['core.js','portal.js']:
         portal.add_script_tag(path=str(root/script))
     found=portal.evaluate("readCards('LinkedIn').map(c=>parseCard(c,'LinkedIn')).filter(Boolean)")
-    assert len(found)==1 and found[0]['company']=='New Labs' and found[0]['pay']==[300000,600000],found
+    assert len(found)==1 and found[0]['title']=='Software Engineer Intern' and found[0]['company']=='New Labs' and found[0]['pay']==[300000,600000],found
     portal.evaluate("url=>hideSeenRows('LinkedIn',[url])",found[0]['url'])
     assert not portal.get_by_text('New Labs').is_visible()
     portal.get_by_text('Show hidden repeats').click()
     assert portal.locator('[componentkey$="99999999"]').is_visible()
     print("LinkedIn button cards survive a failed detail pane")
+    def import_linkedin():
+        popup.evaluate("url=>window.name=url",portal.url)
+        popup.goto((root/'popup.html').as_uri())
+        popup.evaluate('rows=>{window.cards=rows}',portal.evaluate("readCards('LinkedIn')"))
+        popup.click('#importJobs')
+        popup.wait_for_function("()=>!document.querySelector('#importJobs').disabled")
+    import_linkedin()
+    assert popup.locator('a[href*="/jobs/view/99999999/"]').count()==1,popup.inner_text("body")
+    assert not popup.locator('#portal').is_visible()
+    portal.goto("https://www.linkedin.com/jobs/view/456789123/")
+    portal.set_content("""<main><div><div><a href="/company/sample">Example Tech</a></div><p>Software Engineer Intern</p><p>Greater Bengaluru Area · 2 weeks ago · Over 100 people clicked apply</p></div><div>On-site</div><button>Apply</button><h2>About the job</h2><p>Training provided</p></main>""")
+    for script in ['core.js','portal.js']:
+        portal.add_script_tag(path=str(root/script))
+    direct=portal.evaluate("readCards('LinkedIn')")
+    assert len(direct)==1 and direct[0]['company']=='Example Tech' and direct[0]['title']=='Software Engineer Intern',direct
+    import_linkedin()
+    assert popup.input_value('[name=company]')=='Example Tech'
+    print("LinkedIn direct links and standalone job passed")
     portal.goto("https://wellfound.com/role/l/software-engineer/bangalore#jobdesk-filter")
     portal.set_content(cases[-1][2])
     portal.evaluate("()=>{window.chrome??={};chrome.storage={local:{getKeys:async()=>[],get:async()=>({})}}}")
